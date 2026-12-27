@@ -85,16 +85,6 @@
       position: relative;
       z-index: 40;
     }
-    .menu-right {
-      margin-left: auto;
-      font-size: 11px;
-      color: #a6a6a6;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      padding-left: 12px;
-    }
-    .menu-right.connected { color: #d8d8d8; }
     .menu-btn {
       height: 100%;
       padding: 0 9px;
@@ -1168,7 +1158,6 @@
     @media (max-width: 820px) {
       #siMenuBar { overflow-x: auto; scrollbar-width: none; }
       #siMenuBar::-webkit-scrollbar { display: none; }
-      #menuDeviceTag { max-width: 110px; }
       #siToolbar {
         height: auto;
         flex: 0 0 auto;
@@ -1216,9 +1205,6 @@
     @media (max-width: 520px) {
       .kv-grid { grid-template-columns: 110px 1fr; }
     }
-    @media (max-width: 480px) {
-      #menuDeviceTag { display: none; }
-    }
     @media (pointer: coarse), (max-width: 720px) {
       #gridTable tbody tr,
       #gridTable tbody tr td,
@@ -1236,7 +1222,6 @@
       <button type="button" class="menu-btn" data-menu="tools">Herramientas</button>
       <button type="button" class="menu-btn" data-menu="actions">Acciones</button>
       <button type="button" class="menu-btn" data-menu="help">Ayuda</button>
-      <span id="menuDeviceTag" class="menu-right">Desconectado</span>
     </nav>
 
     <!-- Toolbar plana estilo System Informer -->
@@ -3631,15 +3616,9 @@
     // 8. ESCANEO DEL DISPOSITIVO, EJECUCIÓN Y RESTAURACIÓN
     // =========================================================
     function updateDeviceHeaderTag() {
-      const tag = $("menuDeviceTag");
-      if (deviceConnected) {
-        const txt = `${state.model || "Android"}${state.android ? ` · Android ${state.android}` : ""}`;
-        if (tag) { tag.textContent = txt; tag.classList.add("connected"); }
-        document.title = `Monitor de Sistema — ${state.model || "Android"}`;
-      } else {
-        if (tag) { tag.textContent = "Desconectado"; tag.classList.remove("connected"); }
-        document.title = "Monitor de Sistema";
-      }
+      document.title = deviceConnected
+        ? `Monitor de Sistema — ${state.model || "Android"}`
+        : "Monitor de Sistema";
     }
 
     function syncDisconnectedUi() {
@@ -4890,7 +4869,9 @@
       $("sbAlerts").textContent = `Alertas: ${alerts}`;
       $("sbAlerts").className = "sb-item" + (alerts ? " sb-alert" : "");
       if ($("btnSyncThreats")) $("btnSyncThreats").title = `Actualizar lista online de virus (${dangerousAppsMap.size} firmas cargadas)`;
-      $("sbUsb").textContent = deviceConnected ? `USB: ${state.model || "Conectado"}` : "USB: Desconectado";
+      $("sbUsb").textContent = deviceConnected
+        ? `USB: ${state.model || "Conectado"}${state.android ? ` · Android ${state.android}` : ""}`
+        : "USB: Desconectado";
       $("sbUsb").className = "sb-item" + (deviceConnected ? " sb-ok" : "");
     }
 
