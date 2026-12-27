@@ -440,6 +440,14 @@
         .snake-nudge {
             animation: snakeNudge 0.28s ease-out;
         }
+        .snake-ch {
+            display: inline;
+            transition: opacity 0.08s ease;
+        }
+        .snake-ch.eaten {
+            visibility: hidden;
+            opacity: 0;
+        }
         /* Modal de victoria + Trofeo estilo Nitrome */
         #snakeVictoryModal {
             position: fixed;
@@ -705,6 +713,7 @@
 
     <script>
         function descargarSitio() {
+            if (typeof window.__restoreSnakeDom === 'function') window.__restoreSnakeDom();
             const htmlContent = document.documentElement.outerHTML;
             const blob = new Blob([`<!DOCTYPE html>\n${htmlContent}`], { type: 'text/html' });
             const url = URL.createObjectURL(blob);
@@ -1144,6 +1153,10 @@
             let worldFood = null;
             let hexEaten = false;
             let happyTimer = 0;
+            let textPrepared = false;
+            let eatenRecords = [];
+            let lettersEaten = 0;
+            let growCredit = 0;
             let blinkTimer = 2.4;
             let isBlinking = false;
 
@@ -1228,6 +1241,120 @@
                 if (prevW !== canvas.width && mode === 'idle') renderBox();
             });
 
+            const EDIBLE_SELECTOR = 'header h1, header p, .file-info, .code-window pre code, .donate-title, .donate-btn, nav .nav-links a, nav .logo';
+
+            function prepareEdibleText() {
+                if (textPrepared) return;
+                textPrepared = true;
+                eatenRecords = [];
+                const containers = document.querySelectorAll(EDIBLE_SELECTOR);
+                const textNodes = [];
+                const seen = new Set();
+                containers.forEach((root) => {
+                    if (root.closest('#snakeWindow, #snakeVictoryModal')) return;
+                    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+                        acceptNode(node) {
+                            if (seen.has(node)) return NodeFilter.FILTER_REJECT;
+                            if (!node.nodeValue || !/\S/.test(node.nodeValue)) return NodeFilter.FILTER_REJECT;
+                            const parent = node.parentElement;
+                            if (!parent) return NodeFilter.FILTER_REJECT;
+                            if (parent.closest('i, svg, script, style, .snake-ch, #snakeWindow, #snakeVictoryModal')) return NodeFilter.FILTER_REJECT;
+                            seen.add(node);
+                            return NodeFilter.FILTER_ACCEPT;
+                        }
+                    });
+                    let n;
+                    while ((n = walker.nextNode())) textNodes.push(n);
+                });
+                for (const textNode of textNodes) {
+                    const parent = textNode.parentNode;
+                    if (!parent) continue;
+                    const origText = textNode.nodeValue;
+                    const frag = document.createDocumentFragment();
+                    const created = [];
+                    for (const ch of origText) {
+                        if (/\s/.test(ch)) {
+                            const tn = document.createTextNode(ch);
+                            frag.appendChild(tn);
+                            created.push(tn);
+                        } else {
+                            const sp = document.createElement('span');
+                            sp.className = 'snake-ch';
+                            sp.textContent = ch;
+                            frag.appendChild(sp);
+                            created.push(sp);
+                        }
+                    }
+                    eatenRecords.push({ parent, nodes: created, origText });
+                    parent.replaceChild(frag, textNode);
+                }
+            }
+
+            function restoreEatenText() {
+                for (let i = eatenRecords.length - 1; i >= 0; i--) {
+                    const rec = eatenRecords[i];
+                    if (!rec.nodes.length || !rec.nodes[0].parentNode) continue;
+                    const origNode = document.createTextNode(rec.origText);
+                    rec.parent.replaceChild(origNode, rec.nodes[0]);
+                    for (let j = 1; j < rec.nodes.length; j++) {
+                        if (rec.nodes[j].parentNode) rec.nodes[j].parentNode.removeChild(rec.nodes[j]);
+                    }
+                }
+                eatenRecords = [];
+                textPrepared = false;
+                lettersEaten = 0;
+                growCredit = 0;
+            }
+            window.__restoreSnakeDom = restoreEatenText;
+
+            function eatTextUnderHead(vx, vy) {
+                if (!textPrepared) return false;
+                const probes = [
+                    [vx, vy],
+                    [vx + dir.x * 10, vy + dir.y * 10]
+                ];
+                const checkedContainers = new Set();
+                const hitLeft = vx - 13;
+                const hitRight = vx + 13;
+                const hitTop = vy - 13;
+                const hitBottom = vy + 13;
+                let ateAny = false;
+
+                for (const [px, py] of probes) {
+                    const el = document.elementFromPoint(px, py);
+                    if (!el) continue;
+                    const container = el.closest(EDIBLE_SELECTOR);
+                    if (!container || checkedContainers.has(container)) continue;
+                    if (container.closest('#snakeWindow, #snakeVictoryModal')) continue;
+                    checkedContainers.add(container);
+
+                    const spans = container.querySelectorAll('.snake-ch:not(.eaten)');
+                    for (let i = 0; i < spans.length; i++) {
+                        const sp = spans[i];
+                        const r = sp.getBoundingClientRect();
+                        if (!r.width && !r.height) continue;
+                        if (r.right < hitLeft || r.left > hitRight || r.bottom < hitTop || r.top > hitBottom) continue;
+
+                        sp.classList.add('eaten');
+                        const col = getComputedStyle(sp).color || '#18181B';
+                        const docX = r.left + r.width * 0.5 + window.scrollX;
+                        const docY = r.top + r.height * 0.5 + window.scrollY;
+                        spawnBurst(docX, docY, col, 4, true, 105, 220);
+                        spawnBurst(docX, docY, '#FDE047', 2, true, 75, 160);
+                        if (lettersEaten % 2 === 0) addPopup(docX, docY - 6, '+5', '#FDE047', true);
+
+                        score += 5;
+                        lettersEaten += 1;
+                        if (lettersEaten % 3 === 0) growCredit += 1;
+                        happyTimer = 0.28;
+                        ateAny = true;
+                        playTone(500 + ((lettersEaten * 37) % 260), 0.045, 'square', 0.032, 390);
+                    }
+                }
+                if (ateAny) updateUi();
+                return ateAny;
+            }
+
             function restoreHexIcon() {
                 hexEaten = false;
                 if (hexEl) {
@@ -1278,7 +1405,7 @@
                 if (statusDisplay) {
                     if (mode === 'idle') statusDisplay.textContent = 'Flechas/WASD o arrastra';
                     else if (mode === 'box') statusDisplay.textContent = score >= 10 ? 'Rompe un muro...' : 'Busca el muro agrietado';
-                    else if (mode === 'world') statusDisplay.textContent = '¡Come el hexágono del logo!';
+                    else if (mode === 'world') statusDisplay.textContent = '¡Come texto o el hexágono!';
                     else if (mode === 'victory') statusDisplay.textContent = '¡Trofeo conseguido!';
                     else if (mode === 'paused') statusDisplay.textContent = 'En pausa (ENTER)';
                     else if (mode === 'gameover') statusDisplay.textContent = '¡Choque! ENTER o toca';
@@ -1342,6 +1469,7 @@
                 popups = [];
                 worldFood = null;
                 happyTimer = 0;
+                restoreEatenText();
                 restoreHexIcon();
                 dir = { x: 1, y: 0 };
                 dirQueue = [];
@@ -1395,6 +1523,7 @@
                 prevWorldSnake.unshift({ x: prevWorldSnake[0].x, y: prevWorldSnake[0].y });
 
                 mode = 'world';
+                prepareEdibleText();
                 happyTimer = 0.7;
                 screenShake = 8;
                 spawnWorldFood();
@@ -1568,6 +1697,9 @@
                     }
                 }
 
+                // Comer letras reales del texto del HTML (+5 c/u y crecimiento gradual!)
+                eatTextUnderHead(vx, vy);
+
                 // Manzana dorada en el HTML (+20 bonus!)
                 if (worldFood && Math.abs(head.x - worldFood.x) < TILE * 1.15 && Math.abs(head.y - worldFood.y) < TILE * 1.15) {
                     score += 20;
@@ -1578,6 +1710,8 @@
                     playTone(740, 0.07, 'square', 0.045, 1100);
                     spawnWorldFood();
                     updateUi();
+                } else if (growCredit > 0 && worldSnake.length < 42) {
+                    growCredit -= 1;
                 } else {
                     worldSnake.pop();
                 }
@@ -2066,7 +2200,7 @@
                     else startGame();
                 } else if (k === 'Escape') {
                     if (mode === 'paused') { mode = prevMode; updateUi(); }
-                    else if (mode === 'victory') { restoreHexIcon(); mode = 'idle'; updateUi(); }
+                    else if (mode === 'victory') { restoreEatenText(); restoreHexIcon(); mode = 'idle'; updateUi(); }
                 }
             });
 
@@ -2159,10 +2293,10 @@
                 if (mode === 'world') returnToBox();
                 else if (mode === 'box') { prevMode = mode; mode = 'paused'; updateUi(); }
                 else if (mode === 'paused') { mode = prevMode; updateUi(); }
-                else if (mode === 'victory') { restoreHexIcon(); mode = 'idle'; updateUi(); }
+                else if (mode === 'victory') { restoreEatenText(); restoreHexIcon(); mode = 'idle'; updateUi(); }
             });
             if (victoryPlayBtn) victoryPlayBtn.addEventListener('click', () => startGame());
-            if (victoryCloseBtn) victoryCloseBtn.addEventListener('click', () => { restoreHexIcon(); mode = 'idle'; updateUi(); });
+            if (victoryCloseBtn) victoryCloseBtn.addEventListener('click', () => { restoreEatenText(); restoreHexIcon(); mode = 'idle'; updateUi(); });
 
             updateUi();
             renderBox();
