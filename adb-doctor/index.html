@@ -1482,6 +1482,7 @@
         <div class="opt-group-head">
           <span>Ajustes ocultos</span>
           <div style="display:flex;gap:4px;">
+            <button type="button" class="win-btn sm" id="btnOpenNavSettings" title="Abre la pantalla oculta «Navegación con botones» en el móvil sin instalar Hidden Settings">Abrir Nav. botones</button>
             <button type="button" class="win-btn sm" id="btnDiagHomeBtn" title="Lee las claves reales del botón Inicio en el móvil conectado">Detectar claves</button>
             <button type="button" class="win-btn sm" id="btnToggleHidden">Marcar todas</button>
           </div>
@@ -1668,6 +1669,10 @@
       { id: "no_ble_scan", ns: "global", key: "ble_scan_always_enabled", value: "0", tweakValue: "0", factoryValue: "1", fallbackOrig: "1", options: [{ v: "0", label: "Desactivar" }, { v: "1", label: "Fábrica (activado)" }], name: "Escaneo Bluetooth en segundo plano", desc: "Búsqueda pasiva BLE con Bluetooth apagado.", checked: false }
     ];
 
+    function buildOpenButtonNavSettingsCmd() {
+      return 'try_am() { o=$(am start --user 0 "$@" 2>&1); if echo "$o" | grep -qiE "Starting:" && ! echo "$o" | grep -qiE "Error:|Exception|unable to resolve|does not exist|Permission Denial"; then return 0; else return 1; fi; }; if try_am -a com.android.settings.BUTTON_NAVIGATION_SETTINGS; then echo "VIA:nav-settings-action"; elif try_am -n \'com.android.settings/.Settings$ButtonNavigationSettingsActivity\'; then echo "VIA:nav-settings-activity"; elif try_am -n com.android.settings/.SubSettings -e :android:show_fragment com.android.settings.gestures.ButtonNavigationSettingsFragment; then echo "VIA:nav-settings-fragment"; else echo "FAIL:No se encontró la pantalla oculta Navegación con botones en esta ROM"; fi';
+    }
+
     function buildHomeShortPressCmd(mode) {
       const head = 'ok=0; sec=0; u="--user 0"; settings get --user 0 global device_provisioned >/dev/null 2>&1 || u=""; run_s() { o=$(settings "$@" 2>&1); if echo "$o" | grep -qiE "SecurityException|Permission Denial|Error:|Exception"; then sec=1; else ok=$((ok+1)); fi; }; ';
       const body = mode === "assistant"
@@ -1682,14 +1687,13 @@
     }
 
     function buildHomeLongPressCmd(mode) {
-      const head = 'ok=0; sec=0; u="--user 0"; settings get --user 0 global device_provisioned >/dev/null 2>&1 || u=""; run_s() { o=$(settings "$@" 2>&1); if echo "$o" | grep -qiE "SecurityException|Permission Denial|Error:|Exception"; then sec=1; else ok=$((ok+1)); fi; }; ';
-      const gsa = "com.google.android.googlequicksearchbox/com.google.android.voiceinteraction.GsaVoiceInteractionService";
+      const head = 'ok=0; sec=0; u="--user 0"; settings get --user 0 global device_provisioned >/dev/null 2>&1 || u=""; run_s() { o=$(settings "$@" 2>&1); if echo "$o" | grep -qiE "SecurityException|Permission Denial|Error:|Exception"; then sec=1; else ok=$((ok+1)); fi; }; try_am() { o=$(am start --user 0 "$@" 2>&1); if echo "$o" | grep -qiE "Starting:" && ! echo "$o" | grep -qiE "Error:|Exception|unable to resolve|does not exist|Permission Denial"; then return 0; else return 1; fi; }; ';
       const body = mode === "assistant"
-        ? `run_s put $u system long_press_home_key launch_google_search; run_s put $u global long_press_home_key launch_google_search; run_s put $u secure assist_long_press_home_enabled 1; run_s put $u secure search_long_press_home_enabled 0; run_s put $u secure search_press_hold_nav_handle_enabled 0; run_s put $u secure search_all_entrypoints_enabled 1; run_s put $u secure assist_touch_gesture_enabled 1; if pm path com.google.android.googlequicksearchbox >/dev/null 2>&1; then run_s put $u secure assistant ${gsa}; run_s put $u secure voice_interaction_service ${gsa}; cmd role add-role-holder --user 0 android.app.role.ASSISTANT com.google.android.googlequicksearchbox >/dev/null 2>&1; fi; `
+        ? 'run_s put $u secure assist_long_press_home_enabled 1; run_s put $u secure search_long_press_home_enabled 0; run_s put $u secure search_press_hold_nav_handle_enabled 0; run_s put $u secure assist_touch_gesture_enabled 1; run_s put $u system long_press_home_key launch_google_search; run_s put $u global long_press_home_key launch_google_search; '
         : mode === "factory"
-          ? 'run_s delete $u system long_press_home_key; run_s delete $u global long_press_home_key; run_s delete $u secure assist_long_press_home_enabled; run_s delete $u secure search_long_press_home_enabled; run_s delete $u secure search_press_hold_nav_handle_enabled; run_s delete $u secure search_all_entrypoints_enabled; run_s delete $u secure assist_touch_gesture_enabled; run_s delete $u secure assistant; run_s delete $u secure voice_interaction_service; pm path com.google.android.googlequicksearchbox >/dev/null 2>&1 && cmd role add-role-holder --user 0 android.app.role.ASSISTANT com.google.android.googlequicksearchbox >/dev/null 2>&1; '
-          : "run_s put $u system long_press_home_key none; run_s put $u global long_press_home_key none; run_s put $u secure assist_long_press_home_enabled 0; run_s put $u secure search_long_press_home_enabled 0; run_s put $u secure search_press_hold_nav_handle_enabled 0; run_s put $u secure search_all_entrypoints_enabled 0; run_s put $u secure assist_touch_gesture_enabled 0; run_s put $u secure assistant ''; run_s put $u secure voice_interaction_service ''; cmd role clear-role-holders --user 0 android.app.role.ASSISTANT >/dev/null 2>&1; ";
-      const tail = 'if [ $ok -gt 0 ] && [ $sec -eq 0 ]; then echo "VIA:home-long-ok"; elif [ $ok -gt 0 ]; then echo "VIA:home-long-partial"; elif [ $sec -eq 1 ]; then echo "FAIL:SecurityException: permiso denegado en ajustes del sistema"; else echo "FAIL:No se pudo modificar el botón Inicio"; fi';
+          ? 'run_s delete $u secure assist_long_press_home_enabled; run_s delete $u secure search_long_press_home_enabled; run_s delete $u secure search_press_hold_nav_handle_enabled; run_s delete $u secure assist_touch_gesture_enabled; run_s delete $u system long_press_home_key; run_s delete $u global long_press_home_key; [ "$(settings get $u secure assistant 2>/dev/null)" = "" ] && settings delete $u secure assistant >/dev/null 2>&1; [ "$(settings get $u secure voice_interaction_service 2>/dev/null)" = "" ] && settings delete $u secure voice_interaction_service >/dev/null 2>&1; '
+          : 'run_s put $u secure assist_long_press_home_enabled 0; run_s put $u secure search_long_press_home_enabled 0; run_s put $u secure search_press_hold_nav_handle_enabled 0; run_s put $u secure assist_touch_gesture_enabled 0; run_s put $u system long_press_home_key none; run_s put $u global long_press_home_key none; ';
+      const tail = 'if [ $ok -gt 0 ] && [ $sec -eq 0 ]; then echo "VIA:home-long-ok"; elif [ $ok -gt 0 ]; then echo "VIA:home-long-partial"; elif [ $sec -eq 1 ]; then if try_am -a com.android.settings.BUTTON_NAVIGATION_SETTINGS || try_am -n \'com.android.settings/.Settings$ButtonNavigationSettingsActivity\' || try_am -n com.android.settings/.SubSettings -e :android:show_fragment com.android.settings.gestures.ButtonNavigationSettingsFragment; then echo "VIA:home-long-opened-ui"; else echo "FAIL:SecurityException: permiso denegado en ajustes del sistema"; fi; else echo "FAIL:No se pudo modificar el botón Inicio"; fi';
       return head + body + tail;
     }
 
@@ -1726,17 +1730,13 @@
         id: "nav_home_btn",
         ns: "system",
         key: "long_press_home_key",
-        roleName: "android.app.role.ASSISTANT",
         multiKeys: [
-          { ns: "system", key: "long_press_home_key" },
-          { ns: "global", key: "long_press_home_key" },
           { ns: "secure", key: "assist_long_press_home_enabled" },
           { ns: "secure", key: "search_long_press_home_enabled" },
           { ns: "secure", key: "search_press_hold_nav_handle_enabled" },
-          { ns: "secure", key: "search_all_entrypoints_enabled" },
           { ns: "secure", key: "assist_touch_gesture_enabled" },
-          { ns: "secure", key: "assistant" },
-          { ns: "secure", key: "voice_interaction_service" }
+          { ns: "system", key: "long_press_home_key" },
+          { ns: "global", key: "long_press_home_key" }
         ],
         value: "none",
         tweakValue: "none",
@@ -1753,7 +1753,7 @@
           none: buildHomeLongPressCmd("none")
         },
         name: "Botón Inicio (pulsación larga)",
-        desc: "Mantener círculo: Xiaomi MIUI/HyperOS + Android 10–16 (incluye Asistente/Circle to Search).",
+        desc: "Interruptor «Navegación con botones» (assist_long_press_home_enabled) + Xiaomi; si ADB se bloquea abre la pantalla oculta.",
         checked: false
       }
     ];
@@ -4020,6 +4020,10 @@
               rec.detail = "Escrito en sysui_nav_bar, pero Android 10+ / MIUI / HyperOS ignora cambios al toque corto por ADB (usa «Pulsación larga»)";
               warnsCount++;
               psWarn(`${op.label} -> ${rec.detail}`);
+            } else if (via === "home-long-opened-ui") {
+              rec.detail = "ADB bloqueado por Xiaomi — se abrió «Navegación con botones» en el móvil para cambiar el interruptor";
+              warnsCount++;
+              psWarn(`${op.label} -> ${rec.detail}`);
             } else if (via === "home-long-partial") {
               rec.detail = "OK parcial — algunas claves fueron bloqueadas; activa «Depuración USB (Ajustes de seguridad)»";
               warnsCount++;
@@ -5413,7 +5417,31 @@
       }
     }
 
+    async function openHiddenButtonNavSettings() {
+      if (isBusyNow) return;
+      if (!deviceConnected && !(await connectDeviceInteractive())) return;
+      setBusy(true, "Abriendo ajuste oculto…", "Lanzando «Navegación con botones» en el móvil.");
+      try {
+        const out = await adb.shell(buildOpenButtonNavSettingsCmd(), 12000, true);
+        if (/^FAIL:/i.test(out)) {
+          const msg = out.replace(/^FAIL:/i, "").trim();
+          psErr("Abrir Nav. botones -> " + msg);
+          showAlert(msg, "warn");
+        } else {
+          const via = (out.match(/VIA:([^\s]+)/) || [])[1] || "am";
+          psOk(`Se abrió «Navegación con botones» en el móvil (${via}).`);
+          showAlert("Se abrió «Navegación con botones» en el móvil (cambia «Mantener pulsado Inicio para activar el Asistente»).", "ok");
+        }
+      } catch (e) {
+        psErr("Error abriendo «Navegación con botones»: " + e.message);
+        showAlert("Error abriendo ajuste oculto: " + e.message, "err");
+      } finally {
+        setBusy(false);
+      }
+    }
+
     $("btnToggleHidden").onclick = () => { const all = HIDDEN_SETTINGS.every(x => x.checked); HIDDEN_SETTINGS.forEach(x => { x.checked = !all; }); renderOptionsLists(); };
+    $("btnOpenNavSettings").onclick = () => openHiddenButtonNavSettings();
     $("btnDiagHomeBtn").onclick = () => diagnoseHomeButtonKeys();
     $("btnToggleMaint").onclick = () => { const all = MAINT_TASKS.every(x => x.checked); MAINT_TASKS.forEach(x => { x.checked = !all; }); renderOptionsLists(); };
     $("btnOptFactory").onclick = () => loadFactoryVanillaPreset();
