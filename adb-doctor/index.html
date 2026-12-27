@@ -923,6 +923,24 @@
       flex-wrap: wrap;
       gap: 6px;
     }
+    .dlg-title-left { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+    #aboutDialog { background: #202020; border: 1px solid #3c3c3c; }
+    #aboutDialog .dlg-titlebar { background: #1e1e1e; border-bottom: 0; }
+    #aboutDialog .dlg-body { padding: 14px 20px 10px; background: #202020; font-size: 12px; line-height: 1.48; color: #e8e8e8; }
+    .about-head { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 18px; }
+    .about-logo { flex: 0 0 38px; width: 38px; height: 38px; margin-top: 1px; }
+    .about-title-lines { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .about-section { margin-bottom: 14px; }
+    .about-section-lbl { color: #e8e8e8; margin-bottom: 2px; }
+    .about-list { list-style: none; margin: 0; padding: 0 0 0 14px; }
+    .about-list li { color: #dcdcdc; line-height: 1.48; }
+    .about-link { color: #4cc2ff; text-decoration: underline; text-underline-offset: 2px; }
+    .about-link:hover { color: #7cd4ff; }
+    #aboutDialog .dlg-foot { padding: 10px 14px 12px 20px; background: #202020; border-top: 0; justify-content: space-between; gap: 8px; }
+    .about-foot-btns { display: inline-flex; align-items: center; gap: 6px; }
+    #aboutDialog .win-btn { min-width: 78px; justify-content: center; background: #2b2b2b; border: 1px solid #525252; color: #f0f0f0; height: 24px; padding: 0 12px; }
+    #aboutDialog .win-btn:hover:not(:disabled) { background: #363636; border-color: #707070; color: #ffffff; }
+    #diagPre { margin: 0; padding: 10px; background: #151515; border: 1px solid #3c3c3c; color: #dcdcdc; font-family: var(--font-mono); font-size: 11.5px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; max-height: 54vh; overflow: auto; user-select: text; }
 
     .kv-grid {
       display: grid;
@@ -1587,6 +1605,90 @@
       </div>
     </div>
     <div class="dlg-foot"><button type="button" class="win-btn primary" data-close="helpDialog">Aceptar</button></div>
+  </dialog>
+
+  <!-- Diálogo Acerca de (estilo System Informer) -->
+  <dialog id="aboutDialog" style="width:456px;">
+    <div class="dlg-titlebar">
+      <span class="dlg-title-left">
+        <svg viewBox="0 0 64 64" width="16" height="16" aria-hidden="true">
+          <defs>
+            <linearGradient id="aboutMiniGrad" x1="16" y1="6" x2="48" y2="58" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#35a7ff"/>
+              <stop offset="100%" stop-color="#0e5a9c"/>
+            </linearGradient>
+          </defs>
+          <path d="M32 3.5C32 3.5 50 9.8 55.2 12C57 12.8 58 14.4 58 16.3V31.5C58 47.2 47 56.7 33.6 61.3C32.6 61.6 31.4 61.6 30.4 61.3C17 56.7 6 47.2 6 31.5V16.3C6 14.4 7 12.8 8.8 12C14 9.8 32 3.5 32 3.5Z" fill="#5ed0ff"/>
+          <path d="M32 6C32 6 48.8 11.8 53.6 13.8C55 14.4 55.8 15.6 55.8 17.1V31.5C55.8 45.6 45.8 54.4 33.3 58.6C32.5 58.9 31.5 58.9 30.7 58.6C18.2 54.4 8.2 45.6 8.2 31.5V17.1C8.2 15.6 9 14.4 10.4 13.8C15.2 11.8 32 6 32 6Z" fill="url(#aboutMiniGrad)"/>
+          <circle cx="23.5" cy="27.5" r="3.4" fill="#ffffff"/>
+          <circle cx="40.5" cy="27.5" r="3.4" fill="#ffffff"/>
+          <path d="M21.8 38.4A2.1 2.1 0 0 1 25.1 35.8C27.2 38.6 29.4 40 32 40C34.6 40 36.8 38.6 38.9 35.8A2.1 2.1 0 0 1 42.2 38.4C39.3 42.2 35.9 44.2 32 44.2C28.1 44.2 24.7 42.2 21.8 38.4Z" fill="#ffffff"/>
+        </svg>
+        <span>Acerca de</span>
+      </span>
+      <button type="button" class="dlg-x" data-close="aboutDialog" tabindex="-1" aria-label="Cerrar"><svg viewBox="0 0 10 10" width="10" height="10" fill="currentColor" aria-hidden="true"><polygon points="0.8,0.1 0.1,0.8 4.3,5 0.1,9.2 0.8,9.9 5,5.7 9.2,9.9 9.9,9.2 5.7,5 9.9,0.8 9.2,0.1 5,4.3"/></svg></button>
+    </div>
+    <div class="dlg-body">
+      <div class="about-head">
+        <svg class="about-logo" viewBox="0 0 64 64" width="38" height="38" aria-hidden="true">
+          <defs>
+            <linearGradient id="aboutHeroGrad" x1="16" y1="6" x2="48" y2="58" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#35a7ff"/>
+              <stop offset="100%" stop-color="#0e5a9c"/>
+            </linearGradient>
+          </defs>
+          <path d="M32 3.5C32 3.5 50 9.8 55.2 12C57 12.8 58 14.4 58 16.3V31.5C58 47.2 47 56.7 33.6 61.3C32.6 61.6 31.4 61.6 30.4 61.3C17 56.7 6 47.2 6 31.5V16.3C6 14.4 7 12.8 8.8 12C14 9.8 32 3.5 32 3.5Z" fill="#5ed0ff"/>
+          <path d="M32 6C32 6 48.8 11.8 53.6 13.8C55 14.4 55.8 15.6 55.8 17.1V31.5C55.8 45.6 45.8 54.4 33.3 58.6C32.5 58.9 31.5 58.9 30.7 58.6C18.2 54.4 8.2 45.6 8.2 31.5V17.1C8.2 15.6 9 14.4 10.4 13.8C15.2 11.8 32 6 32 6Z" fill="url(#aboutHeroGrad)"/>
+          <path d="M32 6V58.8C31.5 58.8 31.1 58.7 30.7 58.6C18.2 54.4 8.2 45.6 8.2 31.5V17.1C8.2 15.6 9 14.4 10.4 13.8C15.2 11.8 32 6 32 6Z" fill="#ffffff" fill-opacity="0.1"/>
+          <circle cx="23.5" cy="27.5" r="3.4" fill="#ffffff"/>
+          <circle cx="40.5" cy="27.5" r="3.4" fill="#ffffff"/>
+          <path d="M21.8 38.4A2.1 2.1 0 0 1 25.1 35.8C27.2 38.6 29.4 40 32 40C34.6 40 36.8 38.6 38.9 35.8A2.1 2.1 0 0 1 42.2 38.4C39.3 42.2 35.9 44.2 32 44.2C28.1 44.2 24.7 42.2 21.8 38.4Z" fill="#ffffff"/>
+        </svg>
+        <div class="about-title-lines">
+          <div>ADB Doctor 1.0 (<a class="about-link" id="aboutBuildLink" href="https://github.com/tivp/ADB-Doctor/commits/main" target="_blank" rel="noopener">86a81c6</a>) Versión estable</div>
+          <div>Copyright (c) 2026 tivp — Licencia MIT.</div>
+        </div>
+      </div>
+
+      <div class="about-section">
+        <div class="about-section-lbl">Agradecimientos a:</div>
+        <ul class="about-list">
+          <li><a class="about-link" href="https://github.com/tivp" target="_blank" rel="noopener">tivp</a> - Autor y mantenedor de ADB Doctor</li>
+          <li><a class="about-link" href="https://systeminformer.sourceforge.io/" target="_blank" rel="noopener">System Informer</a> - Inspiración visual e interfaz</li>
+          <li><a class="about-link" href="https://github.com/tivp/ADB-Doctor/graphs/contributors" target="_blank" rel="noopener">Colaboradores</a> - ¡gracias por sus aportes!</li>
+          <li>Comunidad Android &amp; WebUSB - ¡gracias por su apoyo!</li>
+        </ul>
+      </div>
+
+      <div class="about-section" style="margin-bottom:4px;">
+        <div class="about-section-lbl">ADB Doctor utiliza los siguientes componentes:</div>
+        <ul class="about-list">
+          <li><a class="about-link" href="https://github.com/AssoEchap/stalkerware-indicators" target="_blank" rel="noopener">AssoEchap Stalkerware IOCs</a> por AssoEchap</li>
+          <li><a class="about-link" href="https://github.com/AmnestyTech/investigations" target="_blank" rel="noopener">Amnesty International MVT</a> por Amnesty Tech</li>
+          <li><a class="about-link" href="https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation" target="_blank" rel="noopener">UAD-NG</a> por Universal Debloater Alliance</li>
+          <li><a class="about-link" href="https://wicg.github.io/webusb/" target="_blank" rel="noopener">WebUSB API</a> y protocolo ADB nativo en JavaScript</li>
+          <li>Motor CRC32 / ZIP sin dependencias integrado en navegador</li>
+          <li>Verificación SHA-256 compatible con <a class="about-link" href="https://www.virustotal.com/" target="_blank" rel="noopener">VirusTotal</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="dlg-foot">
+      <a class="about-link" href="https://github.com/tivp/ADB-Doctor" target="_blank" rel="noopener">ADB Doctor en GitHub</a>
+      <div class="about-foot-btns">
+        <button type="button" class="win-btn" id="btnAboutDiag">Diagnóstico</button>
+        <button type="button" class="win-btn" data-close="aboutDialog">Aceptar</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Diálogo Diagnóstico -->
+  <dialog id="diagDialog" style="width:520px;">
+    <div class="dlg-titlebar"><span>Diagnóstico — ADB Doctor</span><button type="button" class="dlg-x" data-close="diagDialog" tabindex="-1" aria-label="Cerrar"><svg viewBox="0 0 10 10" width="10" height="10" fill="currentColor" aria-hidden="true"><polygon points="0.8,0.1 0.1,0.8 4.3,5 0.1,9.2 0.8,9.9 5,5.7 9.2,9.9 9.9,9.2 5.7,5 9.9,0.8 9.2,0.1 5,4.3"/></svg></button></div>
+    <div class="dlg-body"><pre id="diagPre"></pre></div>
+    <div class="dlg-foot">
+      <button type="button" class="win-btn" id="btnDiagCopy">Copiar</button>
+      <button type="button" class="win-btn primary" data-close="diagDialog">Aceptar</button>
+    </div>
   </dialog>
 
   <div id="busyOverlay" role="alertdialog" aria-modal="true" aria-live="polite" aria-busy="false">
@@ -4942,7 +5044,7 @@
           { label: "Leyenda de colores", action: () => $("helpDialog").showModal() },
           { label: "Atajos de teclado", action: () => $("helpDialog").showModal() },
           "---",
-          { label: "Acerca de", action: () => $("helpDialog").showModal() }
+          { label: "Acerca de", action: () => openAboutDialog() }
         ]
       };
       showPopupMenu(r.left, r.bottom, maps[kind] || []);
@@ -4999,6 +5101,28 @@
       }
       $("propDialog").querySelectorAll("[data-close]").forEach(b => { b.onclick = () => $(b.dataset.close).close(); });
       $("propDialog").showModal();
+    }
+
+    function buildDiagnosticsReport() {
+      const lines = [
+        "Aplicación: ADB Doctor 1.0 (86a81c6)",
+        `Navegador: ${navigator.userAgent || "—"}`,
+        `WebUSB disponible: ${navigator.usb ? "Sí" : "No"}`,
+        `Estado USB: ${deviceConnected ? "Conectado" : "Desconectado"}`,
+        `Dispositivo: ${state.model || "—"} (Android ${state.android || "—"}, SDK ${state.sdk || "—"}, Serial ${state.serial || "—"})`,
+        `Apps escaneadas: ${installedAppsInventory.length}`,
+        `Base de amenazas: ${dangerousAppsMap.size} firmas (${onlineSyncMeta.sourcesOk}/3 fuentes online · escudo UAD-NG: ${uadUnsafeSet.size})`,
+        `Intervalo de actualización: ${refreshIntervalMs} ms (automática: ${autoRefreshEnabled ? "Sí" : "No"})`,
+        `Cambios registrados: ${(state.changes || []).length} · Originales guardados: ${Object.keys(state.originals || {}).length}`
+      ];
+      return lines.join("\n");
+    }
+    function openAboutDialog() {
+      $("aboutDialog").showModal();
+    }
+    function openDiagDialog() {
+      $("diagPre").textContent = buildDiagnosticsReport();
+      $("diagDialog").showModal();
     }
 
     function openSysInfoDialog() {
@@ -5617,6 +5741,8 @@
       try { state = { ...defaultState(), ...JSON.parse(await f.text()) }; saveState(); showAlert("Respaldo JSON importado.", "ok"); }
       catch { showAlert("Archivo JSON inválido.", "err"); }
     };
+    $("btnAboutDiag").onclick = () => openDiagDialog();
+    $("btnDiagCopy").onclick = () => navigator.clipboard?.writeText($("diagPre").textContent || "").then(() => showAlert("Diagnóstico copiado al portapapeles.", "ok"));
     document.querySelectorAll("[data-close]").forEach(b => { b.onclick = () => $(b.dataset.close).close(); });
 
     document.addEventListener("keydown", e => {
