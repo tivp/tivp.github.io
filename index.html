@@ -202,43 +202,71 @@
         ::-webkit-scrollbar-thumb { background: #FFCCAA; border-radius: 4px; }
         ::-webkit-scrollbar-thumb:hover { background: var(--primary); }
 
-        /* --- ESTILOS DEL JUEGO SNAKE (ESTILO NITROME + ESCAPE AL HTML) --- */
+        /* --- ESTILOS DEL JUEGO SNAKE (ESTILO NITROME + ESCAPE + TROFEO HEXÁGONO) --- */
+        nav .logo i.ri-hexagon-line {
+            display: inline-block;
+            transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease, filter 0.2s ease;
+            transform-origin: center;
+        }
+        nav .logo i.hex-edible {
+            animation: hexCall 0.72s ease-in-out infinite alternate;
+            filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.95));
+        }
+        @keyframes hexCall {
+            from { transform: scale(1) rotate(0deg); color: #FF5500; }
+            to { transform: scale(1.28) rotate(30deg); color: #F59E0B; }
+        }
+        nav .logo i.hex-eaten {
+            transform: scale(0) rotate(90deg) !important;
+            opacity: 0 !important;
+            animation: none !important;
+        }
+
         .nitrome-window {
             max-width: 604px;
             margin: 0 auto;
-            border: 3px solid #1E1B2E;
+            border: 4px solid #231942;
             border-radius: 16px;
             overflow: hidden;
-            background: #1A1D2E;
-            box-shadow: 0 8px 0 rgba(30, 27, 46, 0.16), 0 18px 34px rgba(0, 0, 0, 0.09);
+            background: #233347;
+            box-shadow: 0 9px 0 rgba(35, 25, 66, 0.24), 0 20px 38px rgba(0, 0, 0, 0.12);
             transition: transform 0.2s ease, box-shadow 0.2s ease;
         }
         .nitrome-window.escaped {
-            box-shadow: 0 0 0 3px #FACC15, 0 8px 0 rgba(250, 204, 21, 0.28), 0 18px 38px rgba(255, 85, 0, 0.2);
+            box-shadow: 0 0 0 4px #FACC15, 0 9px 0 rgba(202, 138, 4, 0.34), 0 20px 42px rgba(255, 85, 0, 0.24);
         }
         .nitrome-titlebar {
-            background: linear-gradient(180deg, #FF7426 0%, #FF5500 100%);
-            border-bottom: 3px solid #1E1B2E;
+            position: relative;
+            background:
+                repeating-linear-gradient(
+                    -45deg,
+                    rgba(255, 255, 255, 0.08) 0px,
+                    rgba(255, 255, 255, 0.08) 8px,
+                    transparent 8px,
+                    transparent 16px
+                ),
+                linear-gradient(180deg, #FF8A3D 0%, #FF5500 58%, #DC3F00 100%);
+            border-bottom: 4px solid #231942;
             padding: 10px 14px;
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 10px;
-            box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.28);
+            box-shadow: inset 0 3px 0 rgba(254, 240, 138, 0.55), inset 0 -3px 0 rgba(35, 25, 66, 0.25);
             user-select: none;
         }
         .nitrome-title-left {
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
             min-width: 0;
         }
         .nitrome-title {
             font-family: 'Press Start 2P', monospace;
-            font-size: 0.72rem;
-            color: #FFFFFF;
-            letter-spacing: 0.5px;
-            text-shadow: 2px 2px 0 #1E1B2E;
+            font-size: 0.74rem;
+            color: #FFFBEB;
+            letter-spacing: 0.6px;
+            text-shadow: 2px 2px 0 #231942, 0 3px 0 #231942;
             white-space: nowrap;
         }
         .nitrome-pill {
@@ -246,15 +274,40 @@
             font-size: 0.5rem;
             padding: 4px 7px;
             border-radius: 6px;
-            border: 2px solid #1E1B2E;
-            background: #22C55E;
-            color: #1E1B2E;
+            border: 2px solid #231942;
+            background: #4ADE80;
+            color: #231942;
+            box-shadow: inset 0 -2px 0 #16A34A;
             white-space: nowrap;
         }
         .nitrome-pill.world {
+            background: #FDE047;
+            color: #231942;
+            box-shadow: inset 0 -2px 0 #CA8A04;
+            animation: nitromePulse 0.75s steps(2, end) infinite;
+        }
+        .nitrome-pill.win {
             background: #FACC15;
-            color: #1E1B2E;
-            animation: nitromePulse 0.85s steps(2, end) infinite;
+            color: #231942;
+            box-shadow: inset 0 -2px 0 #B45309;
+        }
+        .nitrome-trophy-badge {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            width: 26px;
+            height: 26px;
+            border-radius: 6px;
+            border: 2px solid #231942;
+            background: linear-gradient(180deg, #FEF08A 0%, #FACC15 100%);
+            box-shadow: inset 0 -2px 0 #CA8A04;
+            flex-shrink: 0;
+            animation: trophyShine 2.4s ease-in-out infinite;
+        }
+        .nitrome-trophy-badge.unlocked { display: inline-flex; }
+        @keyframes trophyShine {
+            0%, 100% { filter: brightness(1); transform: scale(1); }
+            50% { filter: brightness(1.16); transform: scale(1.06); }
         }
         @keyframes nitromePulse {
             0%, 100% { filter: brightness(1); }
@@ -267,13 +320,13 @@
             flex-shrink: 0;
         }
         .nitrome-win-btn {
-            height: 26px;
-            min-width: 26px;
+            height: 27px;
+            min-width: 27px;
             padding: 0 7px;
-            border: 2px solid #1E1B2E;
+            border: 2px solid #231942;
             border-radius: 6px;
-            background: #FFF7ED;
-            color: #1E1B2E;
+            background: #FFFBEB;
+            color: #231942;
             font-family: 'Press Start 2P', monospace;
             font-size: 0.56rem;
             line-height: 1;
@@ -281,25 +334,26 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            box-shadow: inset 0 -2px 0 #FED7AA;
+            box-shadow: inset 0 -3px 0 #FDE68A;
             transition: transform 0.08s, background 0.12s;
         }
-        .nitrome-win-btn:hover { background: #FDE68A; }
+        .nitrome-win-btn:hover { background: #FEF08A; }
         .nitrome-win-btn:active { transform: translateY(2px); box-shadow: none; }
         .nitrome-win-btn.return-btn {
-            background: #FACC15;
-            box-shadow: inset 0 -2px 0 #CA8A04;
+            background: #FDE047;
+            box-shadow: inset 0 -3px 0 #CA8A04;
             display: none;
         }
         .nitrome-win-btn.return-btn.show { display: inline-flex; }
         .nitrome-win-btn.close-btn {
-            background: #FCA5A5;
-            box-shadow: inset 0 -2px 0 #DC2626;
+            background: #FB7185;
+            color: #FFFBEB;
+            box-shadow: inset 0 -3px 0 #BE123C;
         }
-        .nitrome-win-btn.close-btn:hover { background: #F87171; color: #FFFFFF; }
+        .nitrome-win-btn.close-btn:hover { background: #F43F5E; }
         .nitrome-stage {
             position: relative;
-            background: #1B1F32;
+            background: #233347;
             touch-action: none;
             user-select: none;
             -webkit-user-select: none;
@@ -313,8 +367,8 @@
             touch-action: none;
         }
         .nitrome-footer {
-            background: #141726;
-            border-top: 3px solid #1E1B2E;
+            background: #1B2638;
+            border-top: 4px solid #231942;
             padding: 10px 14px;
             display: flex;
             justify-content: space-between;
@@ -323,7 +377,8 @@
             flex-wrap: wrap;
             font-family: 'Press Start 2P', 'JetBrains Mono', monospace;
             font-size: 0.56rem;
-            color: #CBD5E1;
+            color: #E2E8F0;
+            box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.08);
         }
         .nitrome-stats {
             display: flex;
@@ -331,11 +386,12 @@
             gap: 12px;
         }
         .nitrome-stats span b {
-            color: #FACC15;
+            color: #FDE047;
             font-weight: 400;
+            text-shadow: 1px 1px 0 #231942;
         }
         #gameStatus {
-            color: #94A3B8;
+            color: #93C5FD;
             line-height: 1.4;
         }
         #snakeWorldCanvas {
@@ -353,15 +409,15 @@
             width: 92px;
             height: 92px;
             border-radius: 50%;
-            border: 3px solid rgba(255, 85, 0, 0.78);
-            background: rgba(30, 27, 46, 0.28);
+            border: 3px solid #231942;
+            background: rgba(255, 138, 61, 0.25);
             backdrop-filter: blur(4px);
             -webkit-backdrop-filter: blur(4px);
             pointer-events: none;
             z-index: 9999;
             display: none;
             transform: translate(-50%, -50%);
-            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+            box-shadow: 0 5px 0 rgba(35, 25, 66, 0.2);
         }
         .snake-joy-knob {
             position: absolute;
@@ -370,9 +426,9 @@
             left: 50%;
             top: 50%;
             border-radius: 50%;
-            background: #FF5500;
-            border: 3px solid #1E1B2E;
-            box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35);
+            background: linear-gradient(180deg, #FF8A3D 0%, #FF5500 100%);
+            border: 3px solid #231942;
+            box-shadow: inset 0 3px 0 rgba(254, 240, 138, 0.5);
             transform: translate(-50%, -50%);
         }
         @keyframes snakeNudge {
@@ -384,6 +440,107 @@
         .snake-nudge {
             animation: snakeNudge 0.28s ease-out;
         }
+        /* Modal de victoria + Trofeo estilo Nitrome */
+        #snakeVictoryModal {
+            position: fixed;
+            inset: 0;
+            z-index: 10000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: rgba(35, 25, 66, 0.62);
+            backdrop-filter: blur(3px);
+        }
+        #snakeVictoryModal.open { display: flex; }
+        .victory-card {
+            width: 100%;
+            max-width: 380px;
+            background: #FFFBEB;
+            border: 4px solid #231942;
+            border-radius: 18px;
+            overflow: hidden;
+            text-align: center;
+            box-shadow: 0 10px 0 #231942, 0 24px 48px rgba(0, 0, 0, 0.35);
+            animation: victoryPop 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        @keyframes victoryPop {
+            from { transform: scale(0.72) translateY(20px); opacity: 0; }
+            to { transform: scale(1) translateY(0); opacity: 1; }
+        }
+        .victory-head {
+            background: linear-gradient(180deg, #FEF08A 0%, #FACC15 60%, #EA580C 100%);
+            border-bottom: 4px solid #231942;
+            padding: 12px 16px;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 0.9rem;
+            color: #231942;
+            text-shadow: 2px 2px 0 rgba(255, 255, 255, 0.7);
+            box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.65);
+        }
+        .victory-body {
+            padding: 22px 20px 18px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+        .victory-trophy-wrap {
+            width: 96px;
+            height: 96px;
+            border-radius: 18px;
+            border: 4px solid #231942;
+            background: radial-gradient(circle, #FEF9C3 0%, #FDE047 68%, #F59E0B 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: inset 0 -5px 0 rgba(180, 83, 9, 0.35);
+            animation: trophyFloat 1.8s ease-in-out infinite;
+        }
+        @keyframes trophyFloat {
+            0%, 100% { transform: translateY(0) rotate(-3deg); }
+            50% { transform: translateY(-6px) rotate(3deg); }
+        }
+        .victory-sub {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 0.62rem;
+            line-height: 1.7;
+            color: #231942;
+        }
+        .victory-score {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 0.72rem;
+            color: #DC3F00;
+            background: #FEF3C7;
+            border: 3px solid #231942;
+            border-radius: 10px;
+            padding: 8px 14px;
+            box-shadow: inset 0 -3px 0 #FDE68A;
+        }
+        .victory-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 6px;
+        }
+        .victory-btn {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 0.6rem;
+            padding: 11px 14px;
+            border: 3px solid #231942;
+            border-radius: 10px;
+            cursor: pointer;
+            background: #FFF;
+            color: #231942;
+            box-shadow: inset 0 -3px 0 #CBD5E1;
+            transition: transform 0.08s;
+        }
+        .victory-btn.primary {
+            background: #4ADE80;
+            box-shadow: inset 0 -3px 0 #15803D;
+        }
+        .victory-btn:active { transform: translateY(2px); box-shadow: none; }
 
 
         /* --- DONACIONES --- */
@@ -485,6 +642,7 @@
                     <div class="nitrome-title-left">
                         <span class="nitrome-title">SNAKE.EXE</span>
                         <span class="nitrome-pill" id="snakeModePill">CAJA</span>
+                        <span class="nitrome-trophy-badge" id="snakeTrophyBadge" title="Trofeo desbloqueado: devoraste el hexágono del logo"><svg viewBox="0 0 16 16" width="18" height="18" shape-rendering="crispEdges" aria-hidden="true"><rect x="4" y="2" width="8" height="1" fill="#231942"/><rect x="2" y="3" width="2" height="4" fill="#231942"/><rect x="12" y="3" width="2" height="4" fill="#231942"/><rect x="3" y="4" width="1" height="2" fill="#FDE047"/><rect x="12" y="4" width="1" height="2" fill="#F59E0B"/><rect x="4" y="3" width="8" height="6" fill="#231942"/><rect x="5" y="3" width="6" height="5" fill="#FACC15"/><rect x="5" y="3" width="2" height="4" fill="#FEF08A"/><rect x="9" y="3" width="2" height="5" fill="#D97706"/><rect x="7" y="4" width="2" height="2" fill="#EF4444"/><rect x="6" y="8" width="4" height="2" fill="#231942"/><rect x="7" y="8" width="2" height="2" fill="#FACC15"/><rect x="5" y="10" width="6" height="2" fill="#231942"/><rect x="6" y="10" width="4" height="1" fill="#FDE047"/><rect x="4" y="12" width="8" height="2" fill="#231942"/><rect x="5" y="12" width="6" height="1" fill="#B45309"/></svg></span>
                     </div>
                     <div class="nitrome-win-btns">
                         <button type="button" class="nitrome-win-btn return-btn" id="snakeReturnBtn" title="Volver a la caja (ESC)">Volver</button>
@@ -530,6 +688,20 @@
 
     <canvas id="snakeWorldCanvas" aria-hidden="true"></canvas>
     <div id="snakeJoystick" aria-hidden="true"><div class="snake-joy-knob" id="snakeJoyKnob"></div></div>
+    <div id="snakeVictoryModal" role="dialog" aria-modal="true" aria-labelledby="snakeVictoryTitle">
+        <div class="victory-card">
+            <div class="victory-head" id="snakeVictoryTitle">&#9733; &iexcl;GANASTE! &#9733;</div>
+            <div class="victory-body">
+                <div class="victory-trophy-wrap"><svg viewBox="0 0 16 16" width="68" height="68" shape-rendering="crispEdges" aria-hidden="true"><rect x="4" y="2" width="8" height="1" fill="#231942"/><rect x="2" y="3" width="2" height="4" fill="#231942"/><rect x="12" y="3" width="2" height="4" fill="#231942"/><rect x="3" y="4" width="1" height="2" fill="#FDE047"/><rect x="12" y="4" width="1" height="2" fill="#F59E0B"/><rect x="4" y="3" width="8" height="6" fill="#231942"/><rect x="5" y="3" width="6" height="5" fill="#FACC15"/><rect x="5" y="3" width="2" height="4" fill="#FEF08A"/><rect x="9" y="3" width="2" height="5" fill="#D97706"/><rect x="7" y="4" width="2" height="2" fill="#EF4444"/><rect x="6" y="8" width="4" height="2" fill="#231942"/><rect x="7" y="8" width="2" height="2" fill="#FACC15"/><rect x="5" y="10" width="6" height="2" fill="#231942"/><rect x="6" y="10" width="4" height="1" fill="#FDE047"/><rect x="4" y="12" width="8" height="2" fill="#231942"/><rect x="5" y="12" width="6" height="1" fill="#B45309"/></svg></div>
+                <div class="victory-sub">&iexcl;Te comiste el hex&aacute;gono del logo!<br>Trofeo desbloqueado para siempre</div>
+                <div class="victory-score" id="snakeVictoryScore">SCORE 500</div>
+                <div class="victory-actions">
+                    <button type="button" class="victory-btn primary" id="snakeVictoryPlayBtn">Jugar de nuevo</button>
+                    <button type="button" class="victory-btn" id="snakeVictoryCloseBtn">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <script>
         function descargarSitio() {
@@ -913,7 +1085,7 @@
         })();
 
 
-        // --- LÓGICA DEL JUEGO SNAKE (ESTILO NITROME + ESCAPE AL HTML) ---
+        // --- LÓGICA DEL JUEGO SNAKE (ESTILO NITROME + ESCAPE + TROFEO HEXÁGONO) ---
         (function initNitromeSnake() {
             const winEl = document.getElementById('snakeWindow');
             const stageEl = document.getElementById('snakeStage');
@@ -925,10 +1097,16 @@
             const bestDisplay = document.getElementById('bestScore');
             const statusDisplay = document.getElementById('gameStatus');
             const modePill = document.getElementById('snakeModePill');
+            const trophyBadge = document.getElementById('snakeTrophyBadge');
+            const victoryModal = document.getElementById('snakeVictoryModal');
+            const victoryScore = document.getElementById('snakeVictoryScore');
+            const victoryPlayBtn = document.getElementById('snakeVictoryPlayBtn');
+            const victoryCloseBtn = document.getElementById('snakeVictoryCloseBtn');
             const returnBtn = document.getElementById('snakeReturnBtn');
             const soundBtn = document.getElementById('snakeSoundBtn');
             const restartBtn = document.getElementById('snakeRestartBtn');
             const pauseBtn = document.getElementById('snakePauseBtn');
+            const hexEl = document.querySelector('nav .logo i.ri-hexagon-line');
             if (!canvas || !worldCanvas) return;
 
             const ctx = canvas.getContext('2d');
@@ -936,34 +1114,48 @@
 
             const TILE = 20;
             const BEST_KEY = 'tivp_nitrome_snake_best_v1';
+            const TROPHY_KEY = 'tivp_nitrome_snake_trophy_v1';
+            const INK = '#231942';
+
             let cols = 28;
             let rows = 18;
             let dprWorld = 1;
 
             let score = 0;
             let bestScore = 0;
+            let hasTrophy = false;
             try { bestScore = Number(localStorage.getItem(BEST_KEY) || '0') || 0; } catch (_) {}
+            try { hasTrophy = localStorage.getItem(TROPHY_KEY) === '1'; } catch (_) {}
             if (bestDisplay) bestDisplay.textContent = String(bestScore);
+            if (trophyBadge && hasTrophy) trophyBadge.classList.add('unlocked');
 
-            let mode = 'idle'; // 'idle' | 'box' | 'world' | 'paused' | 'gameover'
+            let mode = 'idle'; // 'idle' | 'box' | 'world' | 'paused' | 'gameover' | 'victory'
             let prevMode = 'box';
             let sfxEnabled = true;
             let audioCtx = null;
 
             let snake = [];
+            let prevSnake = [];
             let worldSnake = [];
+            let prevWorldSnake = [];
             let dir = { x: 1, y: 0 };
             let dirQueue = [];
             let boxFood = { x: 10, y: 9 };
             let worldFood = null;
-            let breaches = new Set(); // "cx,cy" celdas de pared rotas
-            let crackCells = new Set(); // "cx,cy" ladrillos agrietados (Easter Egg)
-            let particles = []; // { x, y, vx, vy, life, maxLife, size, color, world }
-            let popups = [];    // { x, y, text, life, world, color }
+            let hexEaten = false;
+            let happyTimer = 0;
+            let blinkTimer = 2.4;
+            let isBlinking = false;
+
+            let breaches = new Set();
+            let crackCells = new Set();
+            let particles = [];
+            let popups = [];
             const domCooldown = new WeakMap();
 
             let lastTs = 0;
             let stepAccum = 0;
+            let currentStepMs = 0.118;
             let animTime = 0;
             let screenShake = 0;
 
@@ -990,6 +1182,18 @@
                 } catch (_) {}
             }
 
+            function playVictoryFanfare() {
+                const notes = [
+                    [523.25, 0.09, 0],
+                    [659.25, 0.09, 95],
+                    [783.99, 0.09, 190],
+                    [1046.5, 0.24, 290],
+                    [783.99, 0.09, 540],
+                    [1046.5, 0.34, 640]
+                ];
+                notes.forEach(([f, d, delay]) => setTimeout(() => playTone(f, d, 'square', 0.05), delay));
+            }
+
             function cellKey(x, y) { return `${x},${y}`; }
 
             function rebuildCracks() {
@@ -1005,7 +1209,7 @@
             }
 
             function setupCanvases() {
-                const avail = Math.min((stageEl ? stageEl.clientWidth : 560) || 560, 598);
+                const avail = Math.min((stageEl ? stageEl.clientWidth : 560) || 560, 596);
                 cols = Math.max(16, Math.floor(avail / TILE));
                 rows = Math.max(12, Math.min(18, Math.round(cols * 0.62)));
                 canvas.width = cols * TILE;
@@ -1024,6 +1228,14 @@
                 if (prevW !== canvas.width && mode === 'idle') renderBox();
             });
 
+            function restoreHexIcon() {
+                hexEaten = false;
+                if (hexEl) {
+                    hexEl.classList.remove('hex-eaten');
+                    hexEl.classList.remove('hex-edible');
+                }
+            }
+
             function updateUi() {
                 if (scoreDisplay) scoreDisplay.textContent = String(score);
                 if (score > bestScore) {
@@ -1031,14 +1243,27 @@
                     if (bestDisplay) bestDisplay.textContent = String(bestScore);
                     try { localStorage.setItem(BEST_KEY, String(bestScore)); } catch (_) {}
                 }
+                if (trophyBadge) trophyBadge.classList.toggle('unlocked', hasTrophy);
+
                 const inWorld = mode === 'world';
+                const showWorld = inWorld || mode === 'victory';
                 if (winEl) winEl.classList.toggle('escaped', inWorld);
-                if (worldCanvas) worldCanvas.style.display = inWorld ? 'block' : 'none';
+                if (worldCanvas) worldCanvas.style.display = showWorld ? 'block' : 'none';
                 if (returnBtn) returnBtn.classList.toggle('show', inWorld);
+                if (victoryModal) victoryModal.classList.toggle('open', mode === 'victory');
+
+                if (hexEl) {
+                    hexEl.classList.toggle('hex-edible', inWorld && !hexEaten);
+                    hexEl.classList.toggle('hex-eaten', hexEaten);
+                }
+
                 if (modePill) {
                     if (inWorld) {
                         modePill.textContent = 'LIBRE!';
                         modePill.className = 'nitrome-pill world';
+                    } else if (mode === 'victory') {
+                        modePill.textContent = 'TROFEO!';
+                        modePill.className = 'nitrome-pill win';
                     } else if (mode === 'paused') {
                         modePill.textContent = 'PAUSA';
                         modePill.className = 'nitrome-pill';
@@ -1053,7 +1278,8 @@
                 if (statusDisplay) {
                     if (mode === 'idle') statusDisplay.textContent = 'Flechas/WASD o arrastra';
                     else if (mode === 'box') statusDisplay.textContent = score >= 10 ? 'Rompe un muro...' : 'Busca el muro agrietado';
-                    else if (mode === 'world') statusDisplay.textContent = '¡Escapaste! ESC para volver';
+                    else if (mode === 'world') statusDisplay.textContent = '¡Come el hexágono del logo!';
+                    else if (mode === 'victory') statusDisplay.textContent = '¡Trofeo conseguido!';
                     else if (mode === 'paused') statusDisplay.textContent = 'En pausa (ENTER)';
                     else if (mode === 'gameover') statusDisplay.textContent = '¡Choque! ENTER o toca';
                 }
@@ -1061,8 +1287,7 @@
             }
 
             function spawnBoxFood() {
-                const tries = 200;
-                for (let t = 0; t < tries; t++) {
+                for (let t = 0; t < 200; t++) {
                     const x = 1 + Math.floor(Math.random() * (cols - 2));
                     const y = 1 + Math.floor(Math.random() * (rows - 2));
                     if (!snake.some(s => s.x === x && s.y === y)) {
@@ -1078,23 +1303,24 @@
                 const vh = window.innerHeight;
                 const sx = window.scrollX;
                 const sy = window.scrollY;
-                const pad = 44;
+                const pad = 48;
                 const gx = Math.round((sx + pad + Math.random() * Math.max(80, vw - pad * 2)) / TILE) * TILE;
-                const gy = Math.round((sy + 90 + Math.random() * Math.max(80, vh - 160)) / TILE) * TILE;
+                const gy = Math.round((sy + 96 + Math.random() * Math.max(80, vh - 170)) / TILE) * TILE;
                 worldFood = { x: gx, y: gy };
             }
 
-            function spawnBurst(x, y, color, count, world, speed = 130) {
+            function spawnBurst(x, y, color, count, world, speed = 135, grav = 220) {
                 for (let i = 0; i < count; i++) {
                     const ang = Math.random() * Math.PI * 2;
-                    const spd = (0.35 + Math.random() * 0.9) * speed;
+                    const spd = (0.35 + Math.random() * 0.95) * speed;
                     particles.push({
                         x, y,
                         vx: Math.cos(ang) * spd,
-                        vy: Math.sin(ang) * spd,
+                        vy: Math.sin(ang) * spd - (grav > 0 ? 48 : 0),
+                        grav,
                         life: 0,
-                        maxLife: 0.35 + Math.random() * 0.35,
-                        size: 3 + Math.floor(Math.random() * 4),
+                        maxLife: 0.42 + Math.random() * 0.45,
+                        size: 3 + Math.floor(Math.random() * 5),
                         color,
                         world
                     });
@@ -1105,12 +1331,18 @@
                 popups.push({ x, y, text, life: 0, color, world });
             }
 
+            function cloneArr(arr) {
+                return arr.map(s => ({ x: s.x, y: s.y }));
+            }
+
             function startGame() {
                 score = 0;
                 breaches.clear();
                 particles = [];
                 popups = [];
                 worldFood = null;
+                happyTimer = 0;
+                restoreHexIcon();
                 dir = { x: 1, y: 0 };
                 dirQueue = [];
                 const cx = Math.floor(cols / 2);
@@ -1121,6 +1353,7 @@
                     { x: cx - 2, y: cy },
                     { x: cx - 3, y: cy }
                 ];
+                prevSnake = cloneArr(snake);
                 mode = 'box';
                 stepAccum = 0;
                 spawnBoxFood();
@@ -1145,25 +1378,62 @@
 
                 const burstX = (breachX + 0.5) * TILE;
                 const burstY = (breachY + 0.5) * TILE;
-                spawnBurst(burstX, burstY, '#FF7426', 14, false, 150);
-                spawnBurst(burstX, burstY, '#FACC15', 8, false, 130);
-                spawnBurst(ox + burstX * scaleX, oy + burstY * scaleY, '#FF5500', 18, true, 180);
-                addPopup(ox + burstX * scaleX, oy + burstY * scaleY - 10, '¡LIBRE!', '#FACC15', true);
+                spawnBurst(burstX, burstY, '#EA580C', 14, false, 165, 320);
+                spawnBurst(burstX, burstY, '#FDE047', 10, false, 145, 240);
+                spawnBurst(ox + burstX * scaleX, oy + burstY * scaleY, '#FF5500', 18, true, 195, 280);
+                addPopup(ox + burstX * scaleX, oy + burstY * scaleY - 12, '¡LIBRE!', '#FDE047', true);
 
                 worldSnake = snake.map(seg => ({
                     x: Math.round((ox + seg.x * TILE * scaleX) / TILE) * TILE,
                     y: Math.round((oy + seg.y * TILE * scaleY) / TILE) * TILE
                 }));
+                prevWorldSnake = cloneArr(worldSnake);
                 worldSnake.unshift({
                     x: worldSnake[0].x + dir.x * TILE,
                     y: worldSnake[0].y + dir.y * TILE
                 });
+                prevWorldSnake.unshift({ x: prevWorldSnake[0].x, y: prevWorldSnake[0].y });
 
                 mode = 'world';
-                screenShake = 7;
+                happyTimer = 0.7;
+                screenShake = 8;
                 spawnWorldFood();
                 playTone(220, 0.16, 'sawtooth', 0.055, 880);
                 setTimeout(() => playTone(660, 0.12, 'square', 0.04, 1180), 90);
+                updateUi();
+            }
+
+            function triggerHexVictory(hexRect) {
+                hexEaten = true;
+                hasTrophy = true;
+                score += 500;
+                try { localStorage.setItem(TROPHY_KEY, '1'); } catch (_) {}
+
+                const cx = hexRect.left + hexRect.width * 0.5 + window.scrollX;
+                const cy = hexRect.top + hexRect.height * 0.5 + window.scrollY;
+                const confettiColors = ['#FDE047', '#FACC15', '#FF5500', '#4ADE80', '#60A5FA', '#FB7185', '#FFFBEB'];
+                for (let i = 0; i < 64; i++) {
+                    const ang = Math.random() * Math.PI * 2;
+                    const spd = 90 + Math.random() * 260;
+                    particles.push({
+                        x: cx,
+                        y: cy,
+                        vx: Math.cos(ang) * spd,
+                        vy: Math.sin(ang) * spd - 140,
+                        grav: 360,
+                        life: 0,
+                        maxLife: 0.9 + Math.random() * 0.75,
+                        size: 5 + Math.floor(Math.random() * 5),
+                        color: confettiColors[i % confettiColors.length],
+                        world: true
+                    });
+                }
+                addPopup(cx, cy - 12, '+500 TROFEO!', '#FDE047', true);
+                if (victoryScore) victoryScore.textContent = `SCORE ${score}`;
+                happyTimer = 2.0;
+                screenShake = 10;
+                mode = 'victory';
+                playVictoryFanfare();
                 updateUi();
             }
 
@@ -1176,6 +1446,7 @@
                 for (let i = 0; i < keepLen; i++) {
                     snake.push({ x: Math.max(1, cx - i), y: cy });
                 }
+                prevSnake = cloneArr(snake);
                 dir = { x: 1, y: 0 };
                 dirQueue = [];
                 worldFood = null;
@@ -1187,6 +1458,7 @@
             }
 
             function stepBox() {
+                prevSnake = cloneArr(snake);
                 if (dirQueue.length) dir = dirQueue.shift();
                 const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
                 const hitWall = head.x <= 0 || head.x >= cols - 1 || head.y <= 0 || head.y >= rows - 1;
@@ -1194,15 +1466,13 @@
                 if (hitWall) {
                     const isCrack = crackCells.has(cellKey(head.x, head.y));
                     const isOpen = breaches.has(cellKey(head.x, head.y));
-                    // Easter egg: rompe un ladrillo agrietado (o cualquier pared con score >= 10)
                     if (isCrack || isOpen || score >= 10) {
                         escapeToWorld(head.x, head.y);
                         return;
                     }
-                    // Si aún no ha comido y golpea pared sólida, rebote/KO estilo retro
                     mode = 'gameover';
                     screenShake = 8;
-                    spawnBurst((snake[0].x + 0.5) * TILE, (snake[0].y + 0.5) * TILE, '#EF4444', 18, false, 160);
+                    spawnBurst((snake[0].x + 0.5) * TILE, (snake[0].y + 0.5) * TILE, '#EF4444', 18, false, 165, 280);
                     playTone(190, 0.28, 'sawtooth', 0.055, 70);
                     updateUi();
                     return;
@@ -1211,7 +1481,7 @@
                 if (snake.some(s => s.x === head.x && s.y === head.y)) {
                     mode = 'gameover';
                     screenShake = 8;
-                    spawnBurst((head.x + 0.5) * TILE, (head.y + 0.5) * TILE, '#EF4444', 16, false, 150);
+                    spawnBurst((head.x + 0.5) * TILE, (head.y + 0.5) * TILE, '#EF4444', 16, false, 155, 280);
                     playTone(190, 0.28, 'sawtooth', 0.055, 70);
                     updateUi();
                     return;
@@ -1220,9 +1490,10 @@
                 snake.unshift(head);
                 if (head.x === boxFood.x && head.y === boxFood.y) {
                     score += 10;
-                    spawnBurst((head.x + 0.5) * TILE, (head.y + 0.5) * TILE, '#FF5500', 10, false, 120);
-                    spawnBurst((head.x + 0.5) * TILE, (head.y + 0.5) * TILE, '#FACC15', 5, false, 90);
-                    addPopup((head.x + 0.5) * TILE, head.y * TILE, '+10', '#FACC15', false);
+                    happyTimer = 0.45;
+                    spawnBurst((head.x + 0.5) * TILE, (head.y + 0.5) * TILE, '#FF5500', 10, false, 125, 210);
+                    spawnBurst((head.x + 0.5) * TILE, (head.y + 0.5) * TILE, '#FDE047', 6, false, 95, 160);
+                    addPopup((head.x + 0.5) * TILE, head.y * TILE, '+10', '#FDE047', false);
                     playTone(587, 0.06, 'square', 0.04, 880);
                     spawnBoxFood();
                     updateUi();
@@ -1243,10 +1514,11 @@
                 target.classList.remove('snake-nudge');
                 void target.offsetWidth;
                 target.classList.add('snake-nudge');
-                spawnBurst(docX, docY, '#FF7426', 4, true, 85);
+                spawnBurst(docX, docY, '#FF8A3D', 4, true, 85, 180);
             }
 
             function stepWorld() {
+                prevWorldSnake = cloneArr(worldSnake);
                 if (dirQueue.length) dir = dirQueue.shift();
                 const docW = Math.max(document.documentElement.scrollWidth, window.innerWidth);
                 const docH = Math.max(document.documentElement.scrollHeight, window.innerHeight);
@@ -1254,7 +1526,6 @@
                 let nx = worldSnake[0].x + dir.x * TILE;
                 let ny = worldSnake[0].y + dir.y * TILE;
 
-                // Wrap suave en los bordes extremos del documento HTML
                 if (nx < 0) nx = Math.floor((docW - TILE) / TILE) * TILE;
                 else if (nx > docW - TILE) nx = 0;
                 if (ny < 0) ny = Math.floor((docH - TILE) / TILE) * TILE;
@@ -1263,16 +1534,30 @@
                 const head = { x: nx, y: ny };
                 worldSnake.unshift(head);
 
+                const vx = head.x + TILE * 0.5 - window.scrollX;
+                const vy = head.y + TILE * 0.5 - window.scrollY;
+
+                // Easter Egg principal: ¿Se comió el hexágono del logo en el navbar?
+                if (hexEl && !hexEaten) {
+                    const hr = hexEl.getBoundingClientRect();
+                    if (hr.width > 0 && hr.height > 0) {
+                        const pad = 16;
+                        if (vx >= hr.left - pad && vx <= hr.right + pad && vy >= hr.top - pad && vy <= hr.bottom + pad) {
+                            worldSnake.pop();
+                            triggerHexVictory(hr);
+                            return;
+                        }
+                    }
+                }
+
                 // Permitir volver a entrar a la cajita por el hueco roto
                 const rect = canvas.getBoundingClientRect();
                 const ox = rect.left + window.scrollX;
                 const oy = rect.top + window.scrollY;
                 const scaleX = rect.width / canvas.width;
                 const scaleY = rect.height / canvas.height;
-                const relX = (head.x + TILE * 0.5 - ox) / scaleX;
-                const relY = (head.y + TILE * 0.5 - oy) / scaleY;
-                const cellX = Math.floor(relX / TILE);
-                const cellY = Math.floor(relY / TILE);
+                const cellX = Math.floor(((head.x + TILE * 0.5 - ox) / scaleX) / TILE);
+                const cellY = Math.floor(((head.y + TILE * 0.5 - oy) / scaleY) / TILE);
                 if (cellX > 0 && cellX < cols - 1 && cellY > 0 && cellY < rows - 1 && worldSnake.length > 4) {
                     const prev = worldSnake[1];
                     const prevCX = Math.floor(((prev.x + TILE * 0.5 - ox) / scaleX) / TILE);
@@ -1283,12 +1568,13 @@
                     }
                 }
 
-                // Comer manzana flotante en el HTML (+20 bonus!)
-                if (worldFood && Math.abs(head.x - worldFood.x) < TILE * 1.1 && Math.abs(head.y - worldFood.y) < TILE * 1.1) {
+                // Manzana dorada en el HTML (+20 bonus!)
+                if (worldFood && Math.abs(head.x - worldFood.x) < TILE * 1.15 && Math.abs(head.y - worldFood.y) < TILE * 1.15) {
                     score += 20;
-                    spawnBurst(head.x + TILE * 0.5, head.y + TILE * 0.5, '#FACC15', 14, true, 160);
-                    spawnBurst(head.x + TILE * 0.5, head.y + TILE * 0.5, '#4ADE80', 8, true, 110);
-                    addPopup(head.x + TILE * 0.5, head.y, '+20', '#FACC15', true);
+                    happyTimer = 0.55;
+                    spawnBurst(head.x + TILE * 0.5, head.y + TILE * 0.5, '#FDE047', 14, true, 165, 220);
+                    spawnBurst(head.x + TILE * 0.5, head.y + TILE * 0.5, '#4ADE80', 8, true, 110, 180);
+                    addPopup(head.x + TILE * 0.5, head.y, '+20', '#FDE047', true);
                     playTone(740, 0.07, 'square', 0.045, 1100);
                     spawnWorldFood();
                     updateUi();
@@ -1296,151 +1582,281 @@
                     worldSnake.pop();
                 }
 
-                // Auto-scroll suave cuando la serpiente se acerca arriba/abajo del viewport
-                const vx = head.x + TILE * 0.5 - window.scrollX;
-                const vy = head.y + TILE * 0.5 - window.scrollY;
-                const margin = 72;
+                // Auto-scroll suave para explorar todo el HTML desde el hero hasta donaciones
+                const margin = 76;
                 if (vy < margin && window.scrollY > 0) {
-                    window.scrollBy({ top: -TILE * 2.2, behavior: 'auto' });
+                    window.scrollBy({ top: -TILE * 2.4, behavior: 'auto' });
                 } else if (vy > window.innerHeight - margin && window.scrollY + window.innerHeight < docH) {
-                    window.scrollBy({ top: TILE * 2.2, behavior: 'auto' });
+                    window.scrollBy({ top: TILE * 2.4, behavior: 'auto' });
                 }
 
-                // Reacción divertida al tocar tarjetas, títulos y botones del HTML
                 nudgeDomUnder(vx, vy, head.x + TILE * 0.5, head.y + TILE * 0.5);
             }
 
-            // Dibujar ladrillo pixel estilo Nitrome
+            // Ladrillo biselado estilo templo Nitrome con remaches y grietas brillantes
             function drawBrick(c, x, y, cracked, pulse) {
                 const bx = x * TILE;
                 const by = y * TILE;
-                c.fillStyle = '#1E1B2E';
+                c.fillStyle = INK;
                 c.fillRect(bx, by, TILE, TILE);
-                c.fillStyle = cracked ? '#9A3412' : '#7C2D12';
+                c.fillStyle = cracked ? '#9A3412' : '#B45309';
                 c.fillRect(bx + 1, by + 1, TILE - 2, TILE - 2);
-                c.fillStyle = cracked ? '#EA580C' : '#C2410C';
+                c.fillStyle = cracked ? '#F97316' : '#EA580C';
                 c.fillRect(bx + 2, by + 2, TILE - 4, TILE - 6);
-                c.fillStyle = cracked ? '#FB923C' : '#E57A35';
+                // Brillo superior crema
+                c.fillStyle = cracked ? '#FDE047' : '#FDE68A';
                 c.fillRect(bx + 2, by + 2, TILE - 4, 3);
+                // Junta de ladrillos
                 c.fillStyle = '#431407';
                 c.fillRect(bx + 2, by + 10, TILE - 4, 2);
                 c.fillRect(bx + 9, by + 2, 2, 8);
                 c.fillRect(bx + 5, by + 12, 2, 6);
+                // Remache pixel en esquina
+                c.fillStyle = '#FDBA74';
+                c.fillRect(bx + 3, by + 5, 2, 2);
+                c.fillRect(bx + 14, by + 13, 2, 2);
 
                 if (cracked) {
-                    // Grietas pixel sutiles que insinúan el Easter Egg
-                    c.fillStyle = pulse > 0.65 ? '#FDE047' : '#1E1B2E';
-                    c.fillRect(bx + 9, by + 4, 2, 5);
-                    c.fillRect(bx + 7, by + 9, 4, 2);
-                    c.fillRect(bx + 11, by + 11, 2, 5);
+                    c.fillStyle = pulse > 0.58 ? '#FEF08A' : INK;
+                    c.fillRect(bx + 9, by + 3, 2, 6);
+                    c.fillRect(bx + 6, by + 9, 6, 2);
+                    c.fillRect(bx + 11, by + 11, 2, 6);
                 }
             }
 
             function drawApple(c, px, py, golden) {
-                const bob = Math.sin(animTime * 5.2) * 2;
+                const bob = Math.sin(animTime * 5.6) * 2.4;
                 const ax = px + 2;
                 const ay = py + 3 + bob;
-                // Sombra
-                c.fillStyle = 'rgba(0,0,0,0.28)';
+                // Sombra suave
+                c.fillStyle = 'rgba(35, 25, 66, 0.34)';
                 c.fillRect(px + 4, py + TILE - 3, TILE - 8, 3);
-                // Contorno
-                c.fillStyle = '#1E1B2E';
+                // Contorno índigo Nitrome
+                c.fillStyle = INK;
                 c.fillRect(ax - 1, ay + 1, 18, 14);
                 c.fillRect(ax + 1, ay - 1, 14, 18);
-                // Cuerpo
-                c.fillStyle = golden ? '#FACC15' : '#EF4444';
+                // Cuerpo 3 tonos
+                c.fillStyle = golden ? '#D97706' : '#B91C1C';
                 c.fillRect(ax, ay + 1, 16, 13);
                 c.fillRect(ax + 2, ay, 12, 15);
-                // Brillo pixel
+                c.fillStyle = golden ? '#FACC15' : '#EF4444';
+                c.fillRect(ax + 1, ay + 1, 13, 10);
+                c.fillRect(ax + 2, ay, 10, 12);
                 c.fillStyle = golden ? '#FEF9C3' : '#FCA5A5';
-                c.fillRect(ax + 3, ay + 3, 4, 4);
+                c.fillRect(ax + 3, ay + 2, 4, 4);
                 c.fillStyle = '#FFFFFF';
-                c.fillRect(ax + 3, ay + 3, 2, 2);
-                // Tallo + hojita
+                c.fillRect(ax + 3, ay + 2, 2, 2);
+                // Tallo y hoja
                 c.fillStyle = '#78350F';
-                c.fillRect(ax + 7, ay - 3, 2, 4);
+                c.fillRect(ax + 7, ay - 4, 2, 5);
+                c.fillStyle = INK;
+                c.fillRect(ax + 9, ay - 5, 6, 4);
                 c.fillStyle = '#4ADE80';
-                c.fillRect(ax + 9, ay - 4, 5, 3);
+                c.fillRect(ax + 10, ay - 4, 4, 2);
             }
 
-            function drawSnakeSprite(c, segs, offsetX, offsetY, withShadow) {
-                for (let i = segs.length - 1; i >= 0; i--) {
-                    const seg = segs[i];
-                    const px = seg.px !== undefined ? seg.px : seg.x * TILE;
-                    const py = seg.py !== undefined ? seg.py : seg.y * TILE;
-                    const sx = px - offsetX;
-                    const sy = py - offsetY;
-                    const isHead = i === 0;
-
-                    if (withShadow) {
-                        c.fillStyle = 'rgba(30, 27, 46, 0.2)';
-                        c.fillRect(sx + 2, sy + 4, TILE - 2, TILE - 2);
-                    }
-                    // Contorno oscuro pixel
-                    c.fillStyle = '#1E1B2E';
-                    c.fillRect(sx + 1, sy + 1, TILE - 2, TILE - 2);
-
-                    if (isHead) {
-                        c.fillStyle = '#22C55E';
-                        c.fillRect(sx + 2, sy + 2, TILE - 4, TILE - 4);
-                        c.fillStyle = '#4ADE80';
-                        c.fillRect(sx + 2, sy + 2, TILE - 4, 5);
-                        // Lengüita roja animada
-                        if (Math.sin(animTime * 9) > 0.1) {
-                            c.fillStyle = '#EF4444';
-                            if (dir.x === 1) c.fillRect(sx + TILE - 1, sy + 9, 5, 3);
-                            else if (dir.x === -1) c.fillRect(sx - 4, sy + 9, 5, 3);
-                            else if (dir.y === 1) c.fillRect(sx + 9, sy + TILE - 1, 3, 5);
-                            else c.fillRect(sx + 9, sy - 4, 3, 5);
-                        }
-                        // Ojos mirando hacia dir
-                        const ex1 = dir.x === -1 ? 4 : (dir.x === 1 ? 11 : 4);
-                        const ey1 = dir.y === -1 ? 4 : (dir.y === 1 ? 11 : 5);
-                        const ex2 = dir.x === 0 ? 11 : ex1;
-                        const ey2 = dir.y === 0 ? 11 : ey1;
-                        c.fillStyle = '#FFFFFF';
-                        c.fillRect(sx + ex1, sy + ey1, 5, 5);
-                        c.fillRect(sx + ex2, sy + ey2, 5, 5);
-                        c.fillStyle = '#1E1B2E';
-                        c.fillRect(sx + ex1 + (dir.x > 0 ? 2 : 1), sy + ey1 + (dir.y > 0 ? 2 : 1), 2, 2);
-                        c.fillRect(sx + ex2 + (dir.x > 0 ? 2 : 1), sy + ey2 + (dir.y > 0 ? 2 : 1), 2, 2);
+            // Interpolación fluida 60fps evitando saltos cuando la serpiente cruza un borde (wrap)
+            function buildInterpPixels(curArr, prevArr, alpha, isTileCoords) {
+                const mult = isTileCoords ? TILE : 1;
+                const out = [];
+                for (let i = 0; i < curArr.length; i++) {
+                    const c = curArr[i];
+                    const p = prevArr[i] || c;
+                    const cx = c.x * mult;
+                    const cy = c.y * mult;
+                    const px = p.x * mult;
+                    const py = p.y * mult;
+                    const jump = Math.hypot(cx - px, cy - py);
+                    if (jump > TILE * 2.5) {
+                        out.push({ px: cx, py: cy });
                     } else {
-                        c.fillStyle = i % 2 === 0 ? '#16A34A' : '#22C55E';
-                        c.fillRect(sx + 2, sy + 2, TILE - 4, TILE - 4);
-                        c.fillStyle = i % 2 === 0 ? '#4ADE80' : '#FACC15';
-                        c.fillRect(sx + 5, sy + 5, TILE - 10, 4);
+                        out.push({ px: px + (cx - px) * alpha, py: py + (cy - py) * alpha });
                     }
+                }
+                return out;
+            }
+
+            // Serpiente estilo Nitrome: cuerpo tubular conectado cel-shaded + cabeza expresiva
+            function drawNitromeSnake(c, segs, offsetX, offsetY, withShadow) {
+                if (!segs.length) return;
+
+                // 1. Sombra proyectada cuando anda libre por el HTML
+                if (withShadow) {
+                    c.fillStyle = 'rgba(35, 25, 66, 0.22)';
+                    for (let i = segs.length - 1; i >= 0; i--) {
+                        const sx = segs[i].px - offsetX + 2;
+                        const sy = segs[i].py - offsetY + 5;
+                        c.fillRect(sx, sy, TILE, TILE);
+                    }
+                }
+
+                // 2. Silueta exterior unificada (contorno morado-índigo Nitrome)
+                c.fillStyle = INK;
+                for (let i = segs.length - 1; i >= 0; i--) {
+                    const sx = segs[i].px - offsetX;
+                    const sy = segs[i].py - offsetY;
+                    const pad = i === 0 ? -1 : (i === segs.length - 1 ? 3 : 0);
+                    c.fillRect(sx + pad, sy + pad, TILE - pad * 2, TILE - pad * 2);
+                    if (i > 0) {
+                        const prev = segs[i - 1];
+                        const dx = prev.px - segs[i].px;
+                        const dy = prev.py - segs[i].py;
+                        if (Math.hypot(dx, dy) < TILE * 2.2) {
+                            const mx = (sx + (prev.px - offsetX)) * 0.5;
+                            const my = (sy + (prev.py - offsetY)) * 0.5;
+                            c.fillRect(mx + 1, my + 1, TILE - 2, TILE - 2);
+                        }
+                    }
+                }
+
+                // 3. Relleno cel-shaded conectado (3 tonos esmeralda/lima + panza/brillos dorados)
+                for (let i = segs.length - 1; i >= 1; i--) {
+                    const sx = segs[i].px - offsetX;
+                    const sy = segs[i].py - offsetY;
+                    const isTail = i === segs.length - 1;
+                    const inset = isTail ? 5 : 2;
+                    const sz = TILE - inset * 2;
+                    // Base oscura verde
+                    c.fillStyle = i % 2 === 0 ? '#15803D' : '#16A34A';
+                    c.fillRect(sx + inset, sy + inset, sz, sz);
+                    // Cuerpo vibrante
+                    c.fillStyle = i % 2 === 0 ? '#22C55E' : '#4ADE80';
+                    c.fillRect(sx + inset, sy + inset, sz, Math.max(2, sz - 4));
+                    // Escama dorsal amarillo-lima
+                    if (!isTail) {
+                        c.fillStyle = i % 2 === 0 ? '#BEF264' : '#FDE047';
+                        c.fillRect(sx + 6, sy + 5, TILE - 12, 4);
+                        c.fillStyle = '#ECFCCB';
+                        c.fillRect(sx + 7, sy + 5, 3, 2);
+                    }
+                    // Puente entre segmentos para aspecto tubular continuo
+                    const prev = segs[i - 1];
+                    const dx = prev.px - segs[i].px;
+                    const dy = prev.py - segs[i].py;
+                    if (Math.hypot(dx, dy) < TILE * 2.2) {
+                        const mx = (sx + (prev.px - offsetX)) * 0.5;
+                        const my = (sy + (prev.py - offsetY)) * 0.5;
+                        c.fillStyle = '#22C55E';
+                        c.fillRect(mx + 3, my + 3, TILE - 6, TILE - 6);
+                        c.fillStyle = '#86EFAC';
+                        c.fillRect(mx + 4, my + 3, TILE - 8, 4);
+                    }
+                }
+
+                // 4. Cabeza expresiva Nitrome (más ancha, rubor, ojos grandes, lengua bifurcada)
+                const hx = segs[0].px - offsetX;
+                const hy = segs[0].py - offsetY;
+
+                // Lengüita roja bifurcada animada
+                if (mode !== 'gameover' && (Math.sin(animTime * 9.5) > 0.15 || happyTimer > 0)) {
+                    c.fillStyle = '#EF4444';
+                    if (dir.x === 1) {
+                        c.fillRect(hx + TILE, hy + 9, 5, 2);
+                        c.fillRect(hx + TILE + 4, hy + 7, 2, 2);
+                        c.fillRect(hx + TILE + 4, hy + 11, 2, 2);
+                    } else if (dir.x === -1) {
+                        c.fillRect(hx - 5, hy + 9, 5, 2);
+                        c.fillRect(hx - 6, hy + 7, 2, 2);
+                        c.fillRect(hx - 6, hy + 11, 2, 2);
+                    } else if (dir.y === 1) {
+                        c.fillRect(hx + 9, hy + TILE, 2, 5);
+                        c.fillRect(hx + 7, hy + TILE + 4, 2, 2);
+                        c.fillRect(hx + 11, hy + TILE + 4, 2, 2);
+                    } else {
+                        c.fillRect(hx + 9, hy - 5, 2, 5);
+                        c.fillRect(hx + 7, hy - 6, 2, 2);
+                        c.fillRect(hx + 11, hy - 6, 2, 2);
+                    }
+                }
+
+                // Relleno cabeza cel-shaded
+                c.fillStyle = '#15803D';
+                c.fillRect(hx + 1, hy + 1, TILE - 2, TILE - 2);
+                c.fillStyle = '#22C55E';
+                c.fillRect(hx + 1, hy + 1, TILE - 2, TILE - 5);
+                c.fillStyle = '#86EFAC';
+                c.fillRect(hx + 2, hy + 1, TILE - 4, 5);
+                c.fillStyle = '#ECFCCB';
+                c.fillRect(hx + 4, hy + 2, 4, 2);
+
+                // Mejillas rosadas Nitrome
+                c.fillStyle = '#FB7185';
+                if (dir.x >= 0) { c.fillRect(hx + 3, hy + 13, 3, 2); c.fillRect(hx + 14, hy + 13, 3, 2); }
+                else { c.fillRect(hx + 3, hy + 13, 3, 2); c.fillRect(hx + 14, hy + 13, 3, 2); }
+
+                // Ojos grandes expresivos
+                const ex1 = dir.x === -1 ? 2 : (dir.x === 1 ? 10 : 3);
+                const ey1 = dir.y === -1 ? 2 : (dir.y === 1 ? 10 : 4);
+                const ex2 = dir.x === 0 ? 11 : ex1;
+                const ey2 = dir.y === 0 ? 11 : ey1;
+
+                if (mode === 'gameover') {
+                    c.fillStyle = INK;
+                    [[ex1, ey1], [ex2, ey2]].forEach(([ex, ey]) => {
+                        c.fillRect(hx + ex, hy + ey, 2, 2);
+                        c.fillRect(hx + ex + 4, hy + ey, 2, 2);
+                        c.fillRect(hx + ex + 2, hy + ey + 2, 2, 2);
+                        c.fillRect(hx + ex, hy + ey + 4, 2, 2);
+                        c.fillRect(hx + ex + 4, hy + ey + 4, 2, 2);
+                    });
+                } else if (happyTimer > 0) {
+                    c.fillStyle = INK;
+                    [[ex1, ey1], [ex2, ey2]].forEach(([ex, ey]) => {
+                        c.fillRect(hx + ex, hy + ey + 2, 2, 2);
+                        c.fillRect(hx + ex + 2, hy + ey, 2, 2);
+                        c.fillRect(hx + ex + 4, hy + ey + 2, 2, 2);
+                    });
+                } else if (isBlinking) {
+                    c.fillStyle = INK;
+                    c.fillRect(hx + ex1, hy + ey1 + 2, 6, 2);
+                    c.fillRect(hx + ex2, hy + ey2 + 2, 6, 2);
+                } else {
+                    [[ex1, ey1], [ex2, ey2]].forEach(([ex, ey]) => {
+                        c.fillStyle = INK;
+                        c.fillRect(hx + ex - 1, hy + ey - 1, 8, 8);
+                        c.fillStyle = '#FFFFFF';
+                        c.fillRect(hx + ex, hy + ey, 6, 6);
+                        const ox = dir.x > 0 ? 2 : (dir.x < 0 ? 0 : 1);
+                        const oy = dir.y > 0 ? 2 : (dir.y < 0 ? 0 : 1);
+                        c.fillStyle = INK;
+                        c.fillRect(hx + ex + 1 + ox, hy + ey + 1 + oy, 3, 3);
+                        c.fillStyle = '#FFFFFF';
+                        c.fillRect(hx + ex + 1 + ox, hy + ey + 1 + oy, 1, 1);
+                    });
                 }
             }
 
             function renderBox() {
                 ctx.save();
-                if (screenShake > 0.2) {
-                    const sx = (Math.random() - 0.5) * screenShake;
-                    const sy = (Math.random() - 0.5) * screenShake;
-                    ctx.translate(sx, sy);
+                if (screenShake > 0.25) {
+                    ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
                 }
 
-                // Suelo tablero estilo Nitrome
+                // Suelo estilo templo/arcade Nitrome con textura pixelada sutil
                 for (let x = 0; x < cols; x++) {
                     for (let y = 0; y < rows; y++) {
-                        ctx.fillStyle = (x + y) % 2 === 0 ? '#1E2338' : '#252B44';
+                        const even = (x + y) % 2 === 0;
+                        ctx.fillStyle = even ? '#233347' : '#293C52';
                         ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+                        if (((x * 17 + y * 31) % 7) === 0) {
+                            ctx.fillStyle = even ? '#2C4159' : '#324A66';
+                            ctx.fillRect(x * TILE + 4, y * TILE + 5, 3, 2);
+                            ctx.fillRect(x * TILE + 12, y * TILE + 13, 2, 2);
+                        }
                     }
                 }
 
-                // Muro de ladrillos pixel con grietas y brechas abiertas
-                const crackPulse = (Math.sin(animTime * 3.8) + 1) * 0.5;
+                // Muro de ladrillos pixel Nitrome con grietas y brechas abiertas
+                const crackPulse = (Math.sin(animTime * 4.2) + 1) * 0.5;
                 for (let x = 0; x < cols; x++) {
                     for (let y = 0; y < rows; y++) {
                         const isBorder = x === 0 || y === 0 || x === cols - 1 || y === rows - 1;
                         if (!isBorder) continue;
                         const k = cellKey(x, y);
                         if (breaches.has(k)) {
-                            // Hueco roto hacia el HTML
-                            ctx.fillStyle = '#0F1220';
+                            ctx.fillStyle = '#0F172A';
                             ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
-                            ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
+                            ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
                             ctx.fillRect(x * TILE + 2, y * TILE + 2, TILE - 4, TILE - 4);
                         } else {
                             drawBrick(ctx, x, y, crackCells.has(k), crackPulse);
@@ -1448,21 +1864,23 @@
                     }
                 }
 
-                // Comida y serpiente dentro de la caja
-                if (mode !== 'world') {
+                if (mode !== 'world' && mode !== 'victory') {
                     if (mode !== 'idle') drawApple(ctx, boxFood.x * TILE, boxFood.y * TILE, false);
-                    drawSnakeSprite(ctx, snake.length ? snake : [
+                    const interpAlpha = mode === 'box' ? Math.min(1, stepAccum / currentStepMs) : 1;
+                    const baseSnake = snake.length ? snake : [
                         { x: Math.floor(cols / 2), y: Math.floor(rows / 2) },
                         { x: Math.floor(cols / 2) - 1, y: Math.floor(rows / 2) },
                         { x: Math.floor(cols / 2) - 2, y: Math.floor(rows / 2) }
-                    ], 0, 0, false);
+                    ];
+                    const basePrev = prevSnake.length ? prevSnake : baseSnake;
+                    drawNitromeSnake(ctx, buildInterpPixels(baseSnake, basePrev, interpAlpha, true), 0, 0, false);
                 }
 
-                // Partículas y popups locales
                 for (const p of particles) {
                     if (p.world) continue;
-                    const a = Math.max(0, 1 - p.life / p.maxLife);
-                    ctx.globalAlpha = a;
+                    ctx.globalAlpha = Math.max(0, 1 - p.life / p.maxLife);
+                    ctx.fillStyle = INK;
+                    ctx.fillRect(p.x - p.size * 0.5 - 1, p.y - p.size * 0.5 - 1, p.size + 2, p.size + 2);
                     ctx.fillStyle = p.color;
                     ctx.fillRect(p.x - p.size * 0.5, p.y - p.size * 0.5, p.size, p.size);
                 }
@@ -1471,57 +1889,60 @@
                 ctx.textAlign = 'center';
                 for (const pop of popups) {
                     if (pop.world) continue;
-                    ctx.globalAlpha = Math.max(0, 1 - pop.life / 0.8);
-                    ctx.fillStyle = '#1E1B2E';
-                    ctx.fillText(pop.text, pop.x + 2, pop.y - pop.life * 28 + 2);
+                    ctx.globalAlpha = Math.max(0, 1 - pop.life / 0.85);
+                    ctx.fillStyle = INK;
+                    ctx.fillText(pop.text, pop.x + 2, pop.y - pop.life * 30 + 2);
                     ctx.fillStyle = pop.color;
-                    ctx.fillText(pop.text, pop.x, pop.y - pop.life * 28);
+                    ctx.fillText(pop.text, pop.x, pop.y - pop.life * 30);
                 }
                 ctx.globalAlpha = 1;
 
-                // Overlays de estado (Inicio / Escapada / Pausa / KO)
-                if (mode === 'idle' || mode === 'paused' || mode === 'gameover' || mode === 'world') {
-                    if (mode !== 'world') {
-                        ctx.fillStyle = 'rgba(20, 23, 38, 0.58)';
+                if (mode === 'idle' || mode === 'paused' || mode === 'gameover' || mode === 'world' || mode === 'victory') {
+                    if (mode !== 'world' && mode !== 'victory') {
+                        ctx.fillStyle = 'rgba(35, 25, 66, 0.56)';
                         ctx.fillRect(0, 0, canvas.width, canvas.height);
                     }
                     ctx.textAlign = 'center';
                     const midX = canvas.width * 0.5;
                     const midY = canvas.height * 0.5;
                     if (mode === 'idle') {
-                        ctx.font = 'bold 20px "Press Start 2P", monospace';
-                        ctx.fillStyle = '#1E1B2E';
-                        ctx.fillText('SNAKE', midX + 3, midY - 12);
-                        ctx.fillStyle = '#FACC15';
-                        ctx.fillText('SNAKE', midX, midY - 15);
+                        ctx.font = 'bold 22px "Press Start 2P", monospace';
+                        ctx.fillStyle = INK;
+                        ctx.fillText('SNAKE', midX + 3, midY - 11);
+                        ctx.fillStyle = '#FDE047';
+                        ctx.fillText('SNAKE', midX, midY - 14);
                         ctx.font = '10px "Press Start 2P", monospace';
-                        ctx.fillStyle = '#FFFFFF';
+                        ctx.fillStyle = '#FFFBEB';
                         ctx.fillText('TOCA O ENTER PARA JUGAR', midX, midY + 18);
                         ctx.fillStyle = '#FDBA74';
                         ctx.fillText('PC: FLECHAS/WASD · MOVIL: ARRASTRA', midX, midY + 42);
                     } else if (mode === 'world') {
-                        ctx.font = '11px "Press Start 2P", monospace';
-                        ctx.fillStyle = '#FACC15';
-                        ctx.fillText('¡LA SERPIENTE ESCAPÓ AL HTML!', midX, midY - 6);
+                        ctx.font = '10px "Press Start 2P", monospace';
+                        ctx.fillStyle = '#FDE047';
+                        ctx.fillText('¡BUSCA EL HEXÁGONO DEL LOGO!', midX, midY - 6);
                         ctx.font = '9px "Press Start 2P", monospace';
                         ctx.fillStyle = '#CBD5E1';
                         ctx.fillText('PULSA ESC O «VOLVER»', midX, midY + 18);
+                    } else if (mode === 'victory') {
+                        ctx.font = '12px "Press Start 2P", monospace';
+                        ctx.fillStyle = '#FDE047';
+                        ctx.fillText('¡TROFEO DESBLOQUEADO!', midX, midY);
                     } else if (mode === 'paused') {
                         ctx.font = '16px "Press Start 2P", monospace';
-                        ctx.fillStyle = '#FACC15';
+                        ctx.fillStyle = '#FDE047';
                         ctx.fillText('PAUSA', midX, midY - 6);
                         ctx.font = '9px "Press Start 2P", monospace';
-                        ctx.fillStyle = '#FFFFFF';
+                        ctx.fillStyle = '#FFFBEB';
                         ctx.fillText('ENTER O TOCA PARA SEGUIR', midX, midY + 18);
                     } else if (mode === 'gameover') {
                         ctx.font = '16px "Press Start 2P", monospace';
-                        ctx.fillStyle = '#EF4444';
+                        ctx.fillStyle = '#FB7185';
                         ctx.fillText('GAME OVER', midX, midY - 12);
                         ctx.font = '10px "Press Start 2P", monospace';
-                        ctx.fillStyle = '#FACC15';
+                        ctx.fillStyle = '#FDE047';
                         ctx.fillText(`SCORE ${score}`, midX, midY + 14);
                         ctx.font = '9px "Press Start 2P", monospace';
-                        ctx.fillStyle = '#FFFFFF';
+                        ctx.fillStyle = '#FFFBEB';
                         ctx.fillText('TOCA O ENTER PARA REINTENTAR', midX, midY + 38);
                     }
                 }
@@ -1529,17 +1950,40 @@
             }
 
             function renderWorld() {
-                if (mode !== 'world') return;
+                if (mode !== 'world' && mode !== 'victory') return;
                 wCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
                 const sx = window.scrollX;
                 const sy = window.scrollY;
-                if (worldFood) drawApple(wCtx, worldFood.x - sx, worldFood.y - sy, true);
-                const segPx = worldSnake.map(s => ({ px: s.x, py: s.y }));
-                drawSnakeSprite(wCtx, segPx, sx, sy, true);
+
+                // Destellos dorados sutiles alrededor del hexágono objetivo cuando la serpiente está libre
+                if (mode === 'world' && hexEl && !hexEaten && worldSnake.length) {
+                    const hr = hexEl.getBoundingClientRect();
+                    if (hr.width > 0 && hr.top > -40 && hr.bottom < window.innerHeight + 40) {
+                        const hx = hr.left + hr.width * 0.5;
+                        const hy = hr.top + hr.height * 0.5;
+                        const dist = Math.hypot((worldSnake[0].x - sx) - hx, (worldSnake[0].y - sy) - hy);
+                        if (dist < 280) {
+                            const r = 18 + Math.sin(animTime * 9) * 3;
+                            wCtx.fillStyle = '#FDE047';
+                            for (let k = 0; k < 4; k++) {
+                                const ang = animTime * 3.5 + (k * Math.PI * 0.5);
+                                wCtx.fillRect(hx + Math.cos(ang) * r - 2, hy + Math.sin(ang) * r - 2, 4, 4);
+                            }
+                        }
+                    }
+                }
+
+                if (mode === 'world' && worldFood) drawApple(wCtx, worldFood.x - sx, worldFood.y - sy, true);
+                if (worldSnake.length) {
+                    const interpAlpha = mode === 'world' ? Math.min(1, stepAccum / currentStepMs) : 1;
+                    drawNitromeSnake(wCtx, buildInterpPixels(worldSnake, prevWorldSnake.length ? prevWorldSnake : worldSnake, interpAlpha, false), sx, sy, true);
+                }
 
                 for (const p of particles) {
                     if (!p.world) continue;
                     wCtx.globalAlpha = Math.max(0, 1 - p.life / p.maxLife);
+                    wCtx.fillStyle = INK;
+                    wCtx.fillRect(p.x - sx - p.size * 0.5 - 1, p.y - sy - p.size * 0.5 - 1, p.size + 2, p.size + 2);
                     wCtx.fillStyle = p.color;
                     wCtx.fillRect(p.x - sx - p.size * 0.5, p.y - sy - p.size * 0.5, p.size, p.size);
                 }
@@ -1548,11 +1992,11 @@
                 wCtx.textAlign = 'center';
                 for (const pop of popups) {
                     if (!pop.world) continue;
-                    wCtx.globalAlpha = Math.max(0, 1 - pop.life / 0.85);
-                    wCtx.fillStyle = '#1E1B2E';
-                    wCtx.fillText(pop.text, pop.x - sx + 2, pop.y - sy - pop.life * 32 + 2);
+                    wCtx.globalAlpha = Math.max(0, 1 - pop.life / 1.15);
+                    wCtx.fillStyle = INK;
+                    wCtx.fillText(pop.text, pop.x - sx + 2, pop.y - sy - pop.life * 36 + 2);
                     wCtx.fillStyle = pop.color;
-                    wCtx.fillText(pop.text, pop.x - sx, pop.y - sy - pop.life * 32);
+                    wCtx.fillText(pop.text, pop.x - sx, pop.y - sy - pop.life * 36);
                 }
                 wCtx.globalAlpha = 1;
             }
@@ -1563,12 +2007,19 @@
                 lastTs = now;
                 animTime += dt;
                 screenShake *= 0.82;
+                if (happyTimer > 0) happyTimer = Math.max(0, happyTimer - dt);
+
+                blinkTimer -= dt;
+                if (blinkTimer <= 0) {
+                    if (isBlinking) { isBlinking = false; blinkTimer = 2.4 + Math.random() * 2.2; }
+                    else { isBlinking = true; blinkTimer = 0.14; }
+                }
 
                 if (mode === 'box' || mode === 'world') {
-                    const stepMs = Math.max(0.068, 0.118 - Math.min(score, 200) * 0.00022);
+                    currentStepMs = Math.max(0.068, 0.118 - Math.min(score, 200) * 0.00022);
                     stepAccum += dt;
-                    while (stepAccum >= stepMs && (mode === 'box' || mode === 'world')) {
-                        stepAccum -= stepMs;
+                    while (stepAccum >= currentStepMs && (mode === 'box' || mode === 'world')) {
+                        stepAccum -= currentStepMs;
                         if (mode === 'box') stepBox();
                         else stepWorld();
                     }
@@ -1577,15 +2028,15 @@
                 for (let i = particles.length - 1; i >= 0; i--) {
                     const p = particles[i];
                     p.life += dt;
+                    p.vy += (p.grav || 0) * dt;
                     p.x += p.vx * dt;
                     p.y += p.vy * dt;
-                    p.vx *= 0.94;
-                    p.vy *= 0.94;
+                    p.vx *= 0.96;
                     if (p.life >= p.maxLife) particles.splice(i, 1);
                 }
                 for (let i = popups.length - 1; i >= 0; i--) {
                     popups[i].life += dt;
-                    if (popups[i].life >= 0.85) popups.splice(i, 1);
+                    if (popups[i].life >= 1.15) popups.splice(i, 1);
                 }
 
                 renderBox();
@@ -1611,13 +2062,15 @@
                     if (e.target && e.target.closest('input, textarea, select')) return;
                     if (k === ' ') e.preventDefault();
                     if (mode === 'paused') { mode = prevMode; updateUi(); }
+                    else if (mode === 'victory') startGame();
                     else startGame();
-                } else if (k === 'Escape' && mode === 'paused') {
-                    mode = prevMode; updateUi();
+                } else if (k === 'Escape') {
+                    if (mode === 'paused') { mode = prevMode; updateUi(); }
+                    else if (mode === 'victory') { restoreHexIcon(); mode = 'idle'; updateUi(); }
                 }
             });
 
-            // Joystick virtual touch-drag (arrastrar en móvil sobre la cajita o sobre el HTML cuando escapa)
+            // Joystick virtual touch-drag (móvil)
             let joyActive = false;
             let joyPointerId = null;
             let joyOriginX = 0;
@@ -1665,9 +2118,8 @@
                     if (Math.abs(dx) > Math.abs(dy)) queueDir(dx > 0 ? 1 : -1, 0);
                     else queueDir(0, dy > 0 ? 1 : -1);
                 }
-                // Seguimiento suave del origen para encadenar giros arrastrando sin soltar el dedo
                 if (dist > MAX_RADIUS + 18) {
-                    const pull = (dist - (MAX_RADIUS + 18));
+                    const pull = dist - (MAX_RADIUS + 18);
                     joyOriginX += (dx / dist) * pull;
                     joyOriginY += (dy / dist) * pull;
                     if (joyEl) {
@@ -1696,7 +2148,6 @@
             window.addEventListener('pointerup', endJoy);
             window.addEventListener('pointercancel', endJoy);
 
-            // Botones de la barra de ventana Nitrome
             if (returnBtn) returnBtn.addEventListener('click', () => returnToBox());
             if (soundBtn) soundBtn.addEventListener('click', () => {
                 sfxEnabled = !sfxEnabled;
@@ -1708,7 +2159,10 @@
                 if (mode === 'world') returnToBox();
                 else if (mode === 'box') { prevMode = mode; mode = 'paused'; updateUi(); }
                 else if (mode === 'paused') { mode = prevMode; updateUi(); }
+                else if (mode === 'victory') { restoreHexIcon(); mode = 'idle'; updateUi(); }
             });
+            if (victoryPlayBtn) victoryPlayBtn.addEventListener('click', () => startGame());
+            if (victoryCloseBtn) victoryCloseBtn.addEventListener('click', () => { restoreHexIcon(); mode = 'idle'; updateUi(); });
 
             updateUi();
             renderBox();
