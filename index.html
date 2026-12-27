@@ -454,6 +454,39 @@
             visibility: hidden;
             opacity: 0;
         }
+        /* --- PRONTO 3D (ESTILO ROBLOX SMOOTHPLASTIC) --- */
+        .pronto-showcase {
+            margin-top: 64px;
+            text-align: center;
+        }
+        .pronto-showcase .file-info {
+            max-width: 604px;
+            margin: 0 auto 10px;
+            text-align: left;
+        }
+        .pronto-stage {
+            position: relative;
+            width: 100%;
+            height: 290px;
+            cursor: grab;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .pronto-stage:active { cursor: grabbing; }
+        #prontoCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        .pronto-hint {
+            margin-top: 6px;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+        }
+
         /* Modal de victoria + Trofeo estilo Nitrome */
         #snakeVictoryModal {
             position: fixed;
@@ -605,6 +638,7 @@
             }
             .header-content { max-width: 100%; text-align: center; }
             .scene-3d { position: relative; top: auto; bottom: auto; left: auto; margin-left: calc(50% - 50vw); height: 260px; margin-bottom: 12px; }
+            .pronto-stage { height: 220px; }
             .nitrome-title { font-size: 0.6rem; }
             .nitrome-footer { font-size: 0.5rem; }
             .nav-links { display: none; }
@@ -675,6 +709,14 @@
                     </div>
                     <div id="gameStatus">Flechas/WASD o arrastra</div>
                 </div>
+            </div>
+
+            <div class="pronto-showcase" id="prontoShowcase">
+                <div class="file-info">Próximos Proyectos</div>
+                <div class="pronto-stage" id="prontoStage">
+                    <canvas id="prontoCanvas" aria-label="Texto 3D Pronto estilo Roblox interactivo"></canvas>
+                </div>
+                <div class="pronto-hint">Arrastra «Pronto» para girarlo en 3D</div>
             </div>
         </section>
 
@@ -2322,6 +2364,472 @@
             updateUi();
             renderBox();
             requestAnimationFrame(tick);
+        })();
+
+        
+        // --- PRONTO 3D (WEBGL1 SMOOTHPLASTIC ESTILO ROBLOX) ---
+        function buildProntoGeometry() {
+            const pos = [];
+            const nor = [];
+            const halfZ = 0.22;
+            const bevel = 0.026;
+            const fZ = halfZ;
+            const bZ = -halfZ;
+            const fIn = halfZ - bevel;
+            const bIn = -halfZ + bevel;
+
+            function norm3(x, y, z) {
+                const l = Math.hypot(x, y, z) || 1;
+                return [x / l, y / l, z / l];
+            }
+            function pushTri(a, b, c, na, nb, nc) {
+                pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+                nor.push(na[0], na[1], na[2], nb[0], nb[1], nb[2], nc[0], nc[1], nc[2]);
+            }
+            function pushQuad(a, b, c, d, na, nb, nc, nd) {
+                pushTri(a, b, c, na, nb, nc);
+                pushTri(a, c, d, na, nc, nd);
+            }
+            function pushQuadFlat(a, b, c, d) {
+                const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+                const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+                const n = norm3(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
+                pushQuad(a, b, c, d, n, n, n, n);
+            }
+
+            // Caja 3D extruida con bisel a 45° en bordes frontales y traseros (look SmoothPlastic)
+            function addBox(x0, y0, x1, y1) {
+                const bx0 = x0 + bevel, by0 = y0 + bevel, bx1 = x1 - bevel, by1 = y1 - bevel;
+                // Tapas frontal y trasera
+                pushQuadFlat([bx0, by0, fZ], [bx1, by0, fZ], [bx1, by1, fZ], [bx0, by1, fZ]);
+                pushQuadFlat([bx0, by1, bZ], [bx1, by1, bZ], [bx1, by0, bZ], [bx0, by0, bZ]);
+                // Lados planos
+                pushQuadFlat([x0, by0, fIn], [x0, by0, bIn], [x0, by1, bIn], [x0, by1, fIn]);
+                pushQuadFlat([x1, by1, fIn], [x1, by1, bIn], [x1, by0, bIn], [x1, by0, fIn]);
+                pushQuadFlat([bx0, y1, fIn], [bx0, y1, bIn], [bx1, y1, bIn], [bx1, y1, fIn]);
+                pushQuadFlat([bx1, y0, fIn], [bx1, y0, bIn], [bx0, y0, bIn], [bx0, y0, fIn]);
+                // Biseles frontales
+                pushQuadFlat([bx0, by1, fZ], [bx1, by1, fZ], [bx1, y1, fIn], [bx0, y1, fIn]);
+                pushQuadFlat([bx1, by0, fZ], [bx0, by0, fZ], [bx0, y0, fIn], [bx1, y0, fIn]);
+                pushQuadFlat([bx0, by0, fZ], [bx0, by1, fZ], [x0, by1, fIn], [x0, by0, fIn]);
+                pushQuadFlat([bx1, by1, fZ], [bx1, by0, fZ], [x1, by0, fIn], [x1, by1, fIn]);
+                // Biseles traseros
+                pushQuadFlat([bx1, by1, bZ], [bx0, by1, bZ], [bx0, y1, bIn], [bx1, y1, bIn]);
+                pushQuadFlat([bx0, by0, bZ], [bx1, by0, bZ], [bx1, y0, bIn], [bx0, y0, bIn]);
+                pushQuadFlat([bx0, by1, bZ], [bx0, by0, bZ], [x0, by0, bIn], [x0, by1, bIn]);
+                pushQuadFlat([bx1, by0, bZ], [bx1, by1, bZ], [x1, by1, bIn], [x1, by0, bIn]);
+                // Esquinas de bisel (4 frontales + 4 traseros)
+                pushTri([bx0, by1, fZ], [bx0, y1, fIn], [x0, by1, fIn], norm3(-0.4, 0.4, 0.8), norm3(-0.4, 0.8, 0.4), norm3(-0.8, 0.4, 0.4));
+                pushTri([bx1, by1, fZ], [x1, by1, fIn], [bx1, y1, fIn], norm3(0.4, 0.4, 0.8), norm3(0.8, 0.4, 0.4), norm3(0.4, 0.8, 0.4));
+                pushTri([bx1, by0, fZ], [bx1, y0, fIn], [x1, by0, fIn], norm3(0.4, -0.4, 0.8), norm3(0.4, -0.8, 0.4), norm3(0.8, -0.4, 0.4));
+                pushTri([bx0, by0, fZ], [x0, by0, fIn], [bx0, y0, fIn], norm3(-0.4, -0.4, 0.8), norm3(-0.8, -0.4, 0.4), norm3(-0.4, -0.8, 0.4));
+                pushTri([bx0, by1, bZ], [x0, by1, bIn], [bx0, y1, bIn], norm3(-0.4, 0.4, -0.8), norm3(-0.8, 0.4, -0.4), norm3(-0.4, 0.8, -0.4));
+                pushTri([bx1, by1, bZ], [bx1, y1, bIn], [x1, by1, bIn], norm3(0.4, 0.4, -0.8), norm3(0.4, 0.8, -0.4), norm3(0.8, 0.4, -0.4));
+                pushTri([bx1, by0, bZ], [x1, by0, bIn], [bx1, y0, bIn], norm3(0.4, -0.4, -0.8), norm3(0.8, -0.4, -0.4), norm3(0.4, -0.8, -0.4));
+                pushTri([bx0, by0, bZ], [bx0, y0, bIn], [x0, by0, bIn], norm3(-0.4, -0.4, -0.8), norm3(-0.4, -0.8, -0.4), norm3(-0.8, -0.4, -0.4));
+            }
+
+            // Cinta/arco curvo 3D extruido con biseles y normales suaves radiales
+            function addArcRibbon(cx, cy, rxOut, ryOut, rxIn, ryIn, aStart, aEnd, segs, closed) {
+                const count = closed ? segs : segs;
+                const outer = [];
+                const inner = [];
+                const outerB = [];
+                const innerB = [];
+                const nOut = [];
+                const nIn = [];
+                for (let i = 0; i <= count; i++) {
+                    const t = i / count;
+                    const a = aStart + (aEnd - aStart) * t;
+                    const ca = Math.cos(a), sa = Math.sin(a);
+                    const ox = cx + rxOut * ca, oy = cy + ryOut * sa;
+                    const ix = cx + rxIn * ca, iy = cy + ryIn * sa;
+                    outer.push([ox, oy]);
+                    inner.push([ix, iy]);
+                    outerB.push([cx + (rxOut - bevel) * ca, cy + (ryOut - bevel) * sa]);
+                    innerB.push([cx + (rxIn + bevel) * ca, cy + (ryIn + bevel) * sa]);
+                    nOut.push(norm3(ca / rxOut, sa / ryOut, 0));
+                    nIn.push(norm3(-ca / rxIn, -sa / ryIn, 0));
+                }
+                const nf = [0, 0, 1];
+                const nb = [0, 0, -1];
+                for (let i = 0; i < count; i++) {
+                    const no0 = nOut[i], no1 = nOut[i + 1];
+                    const ni0 = nIn[i], ni1 = nIn[i + 1];
+                    // Tapas frontal y trasera
+                    pushQuad(
+                        [innerB[i][0], innerB[i][1], fZ], [outerB[i][0], outerB[i][1], fZ],
+                        [outerB[i + 1][0], outerB[i + 1][1], fZ], [innerB[i + 1][0], innerB[i + 1][1], fZ],
+                        nf, nf, nf, nf
+                    );
+                    pushQuad(
+                        [outerB[i][0], outerB[i][1], bZ], [innerB[i][0], innerB[i][1], bZ],
+                        [innerB[i + 1][0], innerB[i + 1][1], bZ], [outerB[i + 1][0], outerB[i + 1][1], bZ],
+                        nb, nb, nb, nb
+                    );
+                    // Caras curvas suaves exterior e interior
+                    pushQuad(
+                        [outer[i][0], outer[i][1], fIn], [outer[i][0], outer[i][1], bIn],
+                        [outer[i + 1][0], outer[i + 1][1], bIn], [outer[i + 1][0], outer[i + 1][1], fIn],
+                        no0, no0, no1, no1
+                    );
+                    pushQuad(
+                        [inner[i + 1][0], inner[i + 1][1], fIn], [inner[i + 1][0], inner[i + 1][1], bIn],
+                        [inner[i][0], inner[i][1], bIn], [inner[i][0], inner[i][1], fIn],
+                        ni1, ni1, ni0, ni0
+                    );
+                    // Biseles exterior/interior frontal y trasero
+                    const bof0 = norm3(no0[0] * 0.72, no0[1] * 0.72, 0.7);
+                    const bof1 = norm3(no1[0] * 0.72, no1[1] * 0.72, 0.7);
+                    const bob0 = norm3(no0[0] * 0.72, no0[1] * 0.72, -0.7);
+                    const bob1 = norm3(no1[0] * 0.72, no1[1] * 0.72, -0.7);
+                    const bif0 = norm3(ni0[0] * 0.72, ni0[1] * 0.72, 0.7);
+                    const bif1 = norm3(ni1[0] * 0.72, ni1[1] * 0.72, 0.7);
+                    const bib0 = norm3(ni0[0] * 0.72, ni0[1] * 0.72, -0.7);
+                    const bib1 = norm3(ni1[0] * 0.72, ni1[1] * 0.72, -0.7);
+
+                    pushQuad(
+                        [outerB[i][0], outerB[i][1], fZ], [outer[i][0], outer[i][1], fIn],
+                        [outer[i + 1][0], outer[i + 1][1], fIn], [outerB[i + 1][0], outerB[i + 1][1], fZ],
+                        bof0, bof0, bof1, bof1
+                    );
+                    pushQuad(
+                        [outer[i][0], outer[i][1], bIn], [outerB[i][0], outerB[i][1], bZ],
+                        [outerB[i + 1][0], outerB[i + 1][1], bZ], [outer[i + 1][0], outer[i + 1][1], bIn],
+                        bob0, bob0, bob1, bob1
+                    );
+                    pushQuad(
+                        [inner[i][0], inner[i][1], fIn], [innerB[i][0], innerB[i][1], fZ],
+                        [innerB[i + 1][0], innerB[i + 1][1], fZ], [inner[i + 1][0], inner[i + 1][1], fIn],
+                        bif0, bif0, bif1, bif1
+                    );
+                    pushQuad(
+                        [innerB[i][0], innerB[i][1], bZ], [inner[i][0], inner[i][1], bIn],
+                        [inner[i + 1][0], inner[i + 1][1], bIn], [innerB[i + 1][0], innerB[i + 1][1], bZ],
+                        bib0, bib0, bib1, bib1
+                    );
+                }
+                if (!closed) {
+                    // Tapar extremos si el arco es abierto
+                    pushQuadFlat([inner[0][0], inner[0][1], fIn], [outer[0][0], outer[0][1], fIn], [outer[0][0], outer[0][1], bIn], [inner[0][0], inner[0][1], bIn]);
+                    const last = count;
+                    pushQuadFlat([outer[last][0], outer[last][1], fIn], [inner[last][0], inner[last][1], fIn], [inner[last][0], inner[last][1], bIn], [outer[last][0], outer[last][1], bIn]);
+                }
+            }
+
+            // Construir las letras 3D gruesas:  P  r  o  n  t  o
+            const base = -0.62;
+            const cap = 0.66;
+            const xh = 0.36;
+            const stroke = 0.25;
+
+            // P (x: 0.00 -> 0.88)
+            addBox(0.0, base, stroke, cap);
+            addBox(0.18, cap - stroke, 0.44, cap);
+            addBox(0.18, 0.04, 0.44, 0.04 + stroke);
+            addArcRibbon(0.42, (cap + 0.04) * 0.5, 0.42, (cap - 0.04) * 0.5, 0.17, (cap - 0.04) * 0.5 - stroke, -Math.PI * 0.5, Math.PI * 0.5, 22, false);
+
+            // r (x: 1.06 -> 1.66)
+            addBox(1.06, base, 1.06 + stroke, xh);
+            addArcRibbon(1.44, 0.02, 0.38, xh - 0.02, 0.14, xh - 0.02 - stroke * 0.92, Math.PI * 0.16, Math.PI * 0.95, 16, false);
+
+            // o #1 (x: 1.80 -> 2.72)
+            addArcRibbon(2.26, (base + xh) * 0.5, 0.46, (xh - base) * 0.5, 0.22, (xh - base) * 0.5 - stroke * 0.92, 0, Math.PI * 2, 34, true);
+
+            // n (x: 2.94 -> 3.82)
+            addBox(2.94, base, 2.94 + stroke, xh);
+            addBox(3.82 - stroke, base, 3.82, -0.02);
+            addArcRibbon(3.38, -0.02, 0.44, xh + 0.02, 0.19, xh + 0.02 - stroke * 0.92, 0, Math.PI, 20, false);
+
+            // t (x: 3.98 -> 4.62)
+            addBox(4.18, base + 0.2, 4.18 + stroke, cap - 0.06);
+            addBox(3.98, xh - 0.14, 4.6, xh + 0.08);
+            addArcRibbon(4.42, base + 0.24, 0.24, 0.24, 0.01, 0.01, Math.PI, Math.PI * 1.85, 14, false);
+
+            // o #2 (x: 4.74 -> 5.66)
+            addArcRibbon(5.2, (base + xh) * 0.5, 0.46, (xh - base) * 0.5, 0.22, (xh - base) * 0.5 - stroke * 0.92, 0, Math.PI * 2, 34, true);
+
+            // Centrar la palabra completa exactamente en (0, 0, 0)
+            let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+            for (let i = 0; i < pos.length; i += 3) {
+                if (pos[i] < minX) minX = pos[i];
+                if (pos[i] > maxX) maxX = pos[i];
+                if (pos[i + 1] < minY) minY = pos[i + 1];
+                if (pos[i + 1] > maxY) maxY = pos[i + 1];
+            }
+            const cx = (minX + maxX) * 0.5;
+            const cy = (minY + maxY) * 0.5;
+            for (let i = 0; i < pos.length; i += 3) {
+                pos[i] -= cx;
+                pos[i + 1] -= cy;
+            }
+            return { positions: new Float32Array(pos), normals: new Float32Array(nor) };
+        }
+
+        (function initPronto3D() {
+            const stage = document.getElementById('prontoStage');
+            const canvas = document.getElementById('prontoCanvas');
+            if (!stage || !canvas) return;
+
+            let rotX = 0.16;
+            let rotY = -0.34;
+            let velX = 0;
+            let velY = 0;
+            let isDragging = false;
+            let activePointerId = null;
+            let lastX = 0;
+            let lastY = 0;
+
+            stage.addEventListener('pointerdown', (e) => {
+                isDragging = true;
+                activePointerId = e.pointerId;
+                lastX = e.clientX;
+                lastY = e.clientY;
+                velX = 0;
+                velY = 0;
+                try { stage.setPointerCapture(e.pointerId); } catch (_) {}
+                stage.style.cursor = 'grabbing';
+            });
+            stage.addEventListener('pointermove', (e) => {
+                if (!isDragging || e.pointerId !== activePointerId) return;
+                const dx = e.clientX - lastX;
+                const dy = e.clientY - lastY;
+                rotY += dx * 0.0095;
+                rotX = Math.max(-1.2, Math.min(1.2, rotX + dy * 0.0095));
+                velY = dx * 0.0095;
+                velX = dy * 0.0095;
+                lastX = e.clientX;
+                lastY = e.clientY;
+            });
+            function endDrag(e) {
+                if (activePointerId !== null && e.pointerId !== activePointerId) return;
+                isDragging = false;
+                activePointerId = null;
+                stage.style.cursor = 'grab';
+            }
+            stage.addEventListener('pointerup', endDrag);
+            stage.addEventListener('pointercancel', endDrag);
+
+            const gl = canvas.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: false })
+                || canvas.getContext('experimental-webgl', { alpha: true, antialias: true });
+
+            if (!gl) {
+                // Fallback limpio 2D con extrusión multicapa roja brillante
+                const c2 = canvas.getContext('2d');
+                if (!c2) return;
+                let w = 600, h = 260;
+                function resize2d() {
+                    const r = stage.getBoundingClientRect();
+                    w = Math.max(200, Math.round(r.width || 600));
+                    h = Math.max(160, Math.round(r.height || 260));
+                    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                    canvas.width = Math.round(w * dpr);
+                    canvas.height = Math.round(h * dpr);
+                    c2.setTransform(dpr, 0, 0, dpr, 0, 0);
+                }
+                resize2d();
+                window.addEventListener('resize', resize2d);
+                let t0 = performance.now();
+                function draw2d(now) {
+                    const t = (now - t0) / 1000;
+                    if (!isDragging) {
+                        rotY += velY;
+                        rotX = Math.max(-1.0, Math.min(1.0, rotX + velX));
+                        velX *= 0.94; velY *= 0.94;
+                    }
+                    c2.clearRect(0, 0, w, h);
+                    const fs = Math.min(w * 0.22, h * 0.56);
+                    c2.font = `900 ${fs}px Outfit, Arial, sans-serif`;
+                    c2.textAlign = 'center';
+                    c2.textBaseline = 'middle';
+                    const bob = Math.sin(t * 1.6) * 6;
+                    const dx = Math.sin(rotY) * 2.2;
+                    const dy = -Math.sin(rotX) * 1.5;
+                    for (let i = 18; i >= 1; i--) {
+                        c2.fillStyle = i > 10 ? '#990606' : '#CC0A0A';
+                        c2.fillText('Pronto', w * 0.5 - dx * i, h * 0.5 + bob - dy * i);
+                    }
+                    const grad = c2.createLinearGradient(0, h * 0.2, 0, h * 0.8);
+                    grad.addColorStop(0, '#FF4D4D');
+                    grad.addColorStop(0.45, '#F21414');
+                    grad.addColorStop(1, '#BD0808');
+                    c2.fillStyle = grad;
+                    c2.fillText('Pronto', w * 0.5, h * 0.5 + bob);
+                    requestAnimationFrame(draw2d);
+                }
+                requestAnimationFrame(draw2d);
+                return;
+            }
+
+            const vsSrc = `
+                attribute vec3 aPos;
+                attribute vec3 aNorm;
+                uniform mat4 uMVP;
+                uniform mat4 uModel;
+                varying vec3 vNorm;
+                varying vec3 vWorldPos;
+                void main() {
+                    vec4 wp = uModel * vec4(aPos, 1.0);
+                    vWorldPos = wp.xyz;
+                    vNorm = normalize((uModel * vec4(aNorm, 0.0)).xyz);
+                    gl_Position = uMVP * vec4(aPos, 1.0);
+                }
+            `;
+            // Material SmoothPlastic estilo Roblox: rojo intenso, brillo especular doble + Fresnel
+            const fsSrc = `
+                precision mediump float;
+                varying vec3 vNorm;
+                varying vec3 vWorldPos;
+                uniform vec3 uCamPos;
+                void main() {
+                    vec3 N = normalize(vNorm);
+                    vec3 V = normalize(uCamPos - vWorldPos);
+                    vec3 base = vec3(0.95, 0.065, 0.055);
+
+                    vec3 L1 = normalize(vec3(-0.42, 0.78, 0.72));
+                    vec3 L2 = normalize(vec3(0.75, 0.28, 0.45));
+                    vec3 L3 = normalize(vec3(0.05, 0.45, -0.88));
+
+                    float d1 = max(dot(N, L1), 0.0);
+                    float d2 = max(dot(N, L2), 0.0);
+                    float d3 = max(dot(N, L3), 0.0);
+
+                    vec3 H1 = normalize(L1 + V);
+                    vec3 H2 = normalize(L2 + V);
+                    float specSharp = pow(max(dot(N, H1), 0.0), 68.0);
+                    float specBroad = pow(max(dot(N, H1), 0.0), 14.0);
+                    float specFill  = pow(max(dot(N, H2), 0.0), 28.0);
+                    float fresnel   = pow(1.0 - max(dot(N, V), 0.0), 3.2);
+
+                    vec3 col = base * (0.34 + 0.68 * d1 + 0.22 * d2 + 0.16 * d3);
+                    col += vec3(1.0, 0.96, 0.95) * (specSharp * 0.92 + specBroad * 0.22);
+                    col += vec3(1.0, 0.85, 0.82) * (specFill * 0.26);
+                    col += vec3(1.0, 0.42, 0.36) * (fresnel * 0.28);
+
+                    gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+                }
+            `;
+
+            function compile(type, src) {
+                const s = gl.createShader(type);
+                gl.shaderSource(s, src);
+                gl.compileShader(s);
+                return s;
+            }
+            const prog = gl.createProgram();
+            gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSrc));
+            gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSrc));
+            gl.linkProgram(prog);
+            gl.useProgram(prog);
+
+            const geom = buildProntoGeometry();
+            const vbo = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+            gl.bufferData(gl.ARRAY_BUFFER, geom.positions, gl.STATIC_DRAW);
+            const aPos = gl.getAttribLocation(prog, 'aPos');
+            gl.enableVertexAttribArray(aPos);
+            gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
+
+            const nbo = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, nbo);
+            gl.bufferData(gl.ARRAY_BUFFER, geom.normals, gl.STATIC_DRAW);
+            const aNorm = gl.getAttribLocation(prog, 'aNorm');
+            gl.enableVertexAttribArray(aNorm);
+            gl.vertexAttribPointer(aNorm, 3, gl.FLOAT, false, 0, 0);
+
+            const uMVP = gl.getUniformLocation(prog, 'uMVP');
+            const uModel = gl.getUniformLocation(prog, 'uModel');
+            const uCamPos = gl.getUniformLocation(prog, 'uCamPos');
+            const vertCount = geom.positions.length / 3;
+
+            function mul4(a, b) {
+                const out = new Float32Array(16);
+                for (let i = 0; i < 4; i++) {
+                    for (let j = 0; j < 4; j++) {
+                        out[j * 4 + i] =
+                            a[0 * 4 + i] * b[j * 4 + 0] +
+                            a[1 * 4 + i] * b[j * 4 + 1] +
+                            a[2 * 4 + i] * b[j * 4 + 2] +
+                            a[3 * 4 + i] * b[j * 4 + 3];
+                    }
+                }
+                return out;
+            }
+            function persp(fovy, aspect, near, far) {
+                const f = 1 / Math.tan(fovy * 0.5);
+                const nf = 1 / (near - far);
+                return new Float32Array([
+                    f / aspect, 0, 0, 0,
+                    0, f, 0, 0,
+                    0, 0, (far + near) * nf, -1,
+                    0, 0, (2 * far * near) * nf, 0
+                ]);
+            }
+            function makeModel(rx, ry, ty) {
+                const cx = Math.cos(rx), sx = Math.sin(rx);
+                const cy = Math.cos(ry), sy = Math.sin(ry);
+                return new Float32Array([
+                    cy, sx * sy, -cx * sy, 0,
+                    0, cx, sx, 0,
+                    sy, -sx * cy, cx * cy, 0,
+                    0, ty, 0, 1
+                ]);
+            }
+            function makeView(camZ) {
+                return new Float32Array([
+                    1, 0, 0, 0,
+                    0, 1, 0, 0,
+                    0, 0, 1, 0,
+                    0, 0, -camZ, 1
+                ]);
+            }
+
+            let w = 640, h = 290;
+            function resize() {
+                const r = stage.getBoundingClientRect();
+                w = Math.max(200, Math.round(r.width || 640));
+                h = Math.max(160, Math.round(r.height || 290));
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                canvas.width = Math.round(w * dpr);
+                canvas.height = Math.round(h * dpr);
+                gl.viewport(0, 0, canvas.width, canvas.height);
+            }
+            resize();
+            window.addEventListener('resize', resize);
+
+            gl.enable(gl.DEPTH_TEST);
+            gl.clearColor(0, 0, 0, 0);
+
+            let tStart = performance.now();
+            function render(now) {
+                const t = (now - tStart) / 1000;
+                if (!isDragging) {
+                    rotY += velY;
+                    rotX = Math.max(-1.2, Math.min(1.2, rotX + velX));
+                    velX *= 0.94;
+                    velY *= 0.94;
+                    if (Math.abs(velX) < 0.0001) velX = 0;
+                    if (Math.abs(velY) < 0.0001) velY = 0;
+                    // Vaivén muy suave en reposo para lucir el brillo plástico
+                    rotY += Math.sin(t * 0.7) * 0.0011;
+                }
+
+                const aspect = w / Math.max(1, h);
+                const camZ = aspect < 1.8 ? Math.min(8.6, 5.2 + (1.8 - aspect) * 3.1) : 4.65;
+                const proj = persp(0.62, aspect, 0.2, 40);
+                const view = makeView(camZ);
+                const model = makeModel(rotX, rotY, Math.sin(t * 1.6) * 0.055);
+                const mvp = mul4(proj, mul4(view, model));
+
+                gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+                gl.uniformMatrix4fv(uMVP, false, mvp);
+                gl.uniformMatrix4fv(uModel, false, model);
+                gl.uniform3f(uCamPos, 0, 0, camZ);
+                gl.drawArrays(gl.TRIANGLES, 0, vertCount);
+
+                requestAnimationFrame(render);
+            }
+            requestAnimationFrame(render);
         })();
 
         // --- SISTEMA DE ARCHIVOS Y CÓDIGO ---
