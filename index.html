@@ -1241,31 +1241,24 @@
                 if (prevW !== canvas.width && mode === 'idle') renderBox();
             });
 
-            const EDIBLE_SELECTOR = 'header h1, header p, .file-info, .code-window pre code, .donate-title, .donate-btn, nav .nav-links a, nav .logo';
+            const EDIBLE_SELECTOR = 'header h1, header p, .badge-btn, .project-item, .file-info, .code-window, .donate-title, .donate-btn, nav .nav-links a, nav .logo';
 
-            function prepareEdibleText() {
-                if (textPrepared) return;
-                textPrepared = true;
-                eatenRecords = [];
-                const containers = document.querySelectorAll(EDIBLE_SELECTOR);
+            function wrapEdibleRoot(root) {
+                if (!root || root.dataset.snakeWrapped === '1') return;
+                if (root.closest('[data-snake-wrapped="1"], #snakeWindow, #snakeVictoryModal')) return;
+                root.dataset.snakeWrapped = '1';
                 const textNodes = [];
-                const seen = new Set();
-                containers.forEach((root) => {
-                    if (root.closest('#snakeWindow, #snakeVictoryModal')) return;
-                    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-                        acceptNode(node) {
-                            if (seen.has(node)) return NodeFilter.FILTER_REJECT;
-                            if (!node.nodeValue || !/\S/.test(node.nodeValue)) return NodeFilter.FILTER_REJECT;
-                            const parent = node.parentElement;
-                            if (!parent) return NodeFilter.FILTER_REJECT;
-                            if (parent.closest('i, svg, script, style, .snake-ch, #snakeWindow, #snakeVictoryModal')) return NodeFilter.FILTER_REJECT;
-                            seen.add(node);
-                            return NodeFilter.FILTER_ACCEPT;
-                        }
-                    });
-                    let n;
-                    while ((n = walker.nextNode())) textNodes.push(n);
+                const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+                    acceptNode(node) {
+                        if (!node.nodeValue || !/\S/.test(node.nodeValue)) return NodeFilter.FILTER_REJECT;
+                        const parent = node.parentElement;
+                        if (!parent) return NodeFilter.FILTER_REJECT;
+                        if (parent.closest('.copy-btn, i, svg, script, style, .snake-ch, #snakeWindow, #snakeVictoryModal')) return NodeFilter.FILTER_REJECT;
+                        return NodeFilter.FILTER_ACCEPT;
+                    }
                 });
+                let n;
+                while ((n = walker.nextNode())) textNodes.push(n);
                 for (const textNode of textNodes) {
                     const parent = textNode.parentNode;
                     if (!parent) continue;
@@ -1290,6 +1283,12 @@
                 }
             }
 
+            function prepareEdibleText() {
+                textPrepared = true;
+                const containers = document.querySelectorAll(EDIBLE_SELECTOR);
+                containers.forEach((root) => wrapEdibleRoot(root));
+            }
+
             function restoreEatenText() {
                 for (let i = eatenRecords.length - 1; i >= 0; i--) {
                     const rec = eatenRecords[i];
@@ -1300,6 +1299,7 @@
                         if (rec.nodes[j].parentNode) rec.nodes[j].parentNode.removeChild(rec.nodes[j]);
                     }
                 }
+                document.querySelectorAll('[data-snake-wrapped]').forEach((el) => delete el.dataset.snakeWrapped);
                 eatenRecords = [];
                 textPrepared = false;
                 lettersEaten = 0;
@@ -1311,13 +1311,14 @@
                 if (!textPrepared) return false;
                 const probes = [
                     [vx, vy],
-                    [vx + dir.x * 10, vy + dir.y * 10]
+                    [vx + dir.x * 10, vy + dir.y * 10],
+                    [vx - dir.x * 6, vy - dir.y * 6]
                 ];
                 const checkedContainers = new Set();
-                const hitLeft = vx - 13;
-                const hitRight = vx + 13;
-                const hitTop = vy - 13;
-                const hitBottom = vy + 13;
+                const hitLeft = vx - 15;
+                const hitRight = vx + 15;
+                const hitTop = vy - 15;
+                const hitBottom = vy + 15;
                 let ateAny = false;
 
                 for (const [px, py] of probes) {
@@ -1327,6 +1328,9 @@
                     if (!container || checkedContainers.has(container)) continue;
                     if (container.closest('#snakeWindow, #snakeVictoryModal')) continue;
                     checkedContainers.add(container);
+
+                    // Idempotente: envuelve al vuelo tarjetas que hayan terminado de cargar después de escapar
+                    wrapEdibleRoot(container);
 
                     const spans = container.querySelectorAll('.snake-ch:not(.eaten)');
                     for (let i = 0; i < spans.length; i++) {
