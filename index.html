@@ -135,65 +135,22 @@
         h1 span { color: var(--primary); }
         header p { color: var(--text-muted); font-size: 1.2rem; line-height: 1.6; }
 
-        /* --- 3D DODECAEDRO --- */
+        /* --- 3D TORO CON FLUJO DE AIRE --- */
         .scene-3d {
-            width: 320px; height: 320px;
-            perspective: 1000px;
+            width: 340px; height: 340px;
             display: flex; align-items: center; justify-content: center;
             cursor: grab;
             position: relative;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
         }
         .scene-3d:active { cursor: grabbing; }
-
-        .dodecahedron {
-            position: relative;
-            width: 0; height: 0;
-            transform-style: preserve-3d;
-            transform: rotateX(-20deg) rotateY(-20deg);
+        #torusCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
         }
-
-        .face {
-            position: absolute;
-            width: 100px; height: 100px;
-            left: -50px; top: -50px;
-            display: flex; align-items: center; justify-content: center;
-            backface-visibility: visible;
-        }
-        
-        .face svg {
-            width: 100%; height: 100%;
-            overflow: visible;
-        }
-
-        .face polygon {
-            fill: rgba(255, 255, 255, 0.05);
-            stroke: var(--primary);
-            stroke-width: 1;
-            stroke-linejoin: round;
-            stroke-linecap: round;
-            vector-effect: non-scaling-stroke;
-            transition: all 0.3s;
-            filter: drop-shadow(0 0 2px rgba(255, 85, 0, 0.5));
-        }
-        
-        .scene-3d:hover .face polygon {
-            stroke-width: 1.2;
-            fill: rgba(255, 85, 0, 0.05);
-        }
-
-        /* TRANSFORMACIONES 3D */
-        .f1 { transform: rotateY(0deg) rotateX(90deg) translateZ(78px); }
-        .f2 { transform: rotateY(0deg) rotateX(26.565deg) translateZ(78px) rotateZ(-110deg); }
-        .f3 { transform: rotateY(72deg) rotateX(26.565deg) translateZ(78px) rotateZ(-110deg); }
-        .f4 { transform: rotateY(144deg) rotateX(26.565deg) translateZ(78px) rotateZ(-110deg); }
-        .f5 { transform: rotateY(216deg) rotateX(26.565deg) translateZ(78px) rotateZ(-110deg); }
-        .f6 { transform: rotateY(288deg) rotateX(26.565deg) translateZ(78px) rotateZ(-110deg); }
-        .f7 { transform: rotateY(36deg) rotateX(-26.565deg) translateZ(78px); }
-        .f8 { transform: rotateY(108deg) rotateX(-26.565deg) translateZ(78px); }
-        .f9 { transform: rotateY(180deg) rotateX(-26.565deg) translateZ(78px); }
-        .f10 { transform: rotateY(252deg) rotateX(-26.565deg) translateZ(78px); }
-        .f11 { transform: rotateY(324deg) rotateX(-26.565deg) translateZ(78px); }
-        .f12 { transform: rotateY(0deg) rotateX(-90deg) translateZ(78px); }
 
 
         /* --- TARJETAS DE CÓDIGO & JUEGO --- */
@@ -349,7 +306,7 @@
                 padding-bottom: 40px;
             }
             .header-content { max-width: 100%; }
-            .scene-3d { margin-bottom: 30px; }
+            .scene-3d { width: 290px; height: 290px; margin-bottom: 30px; }
             .nav-links { display: none; }
             .donate-grid { grid-template-columns: 1fr; }
             /* Mostrar controles en móvil */
@@ -388,25 +345,13 @@
                 </button>
                 
                 <h1>Los Proyectos<br>de <span>Tomás</span></h1>
-                <p>Arrastra el dodecaedro para explorar. Un repositorio de código moderno, limpio y construido con estilo.</p>
+                <p>Arrastra el toro 3D para explorar. Un repositorio de código moderno, limpio y construido con estilo.</p>
             </div>
 
-            <!-- DODECAEDRO 3D -->
+            <!-- TORO 3D CON FLUJO DE AIRE -->
             <div class="scene-3d" id="scene3d">
-                <div class="dodecahedron" id="shape3d">
-                    <div class="face f1"><svg viewBox="0 0 100 100"><polygon points="50 0, 97.55 34.55, 79.39 90.45, 20.61 90.45, 2.45 34.55"/></svg></div>
-                    <div class="face f2"><svg viewBox="0 0 100 100"><polygon points="50 0, 97.55 34.55, 79.39 90.45, 20.61 90.45, 2.45 34.55"/></svg></div>
-                    <div class="face f3"><svg viewBox="0 0 100 100"><polygon points="50 0, 97.55 34.55, 79.39 90.45, 20.61 90.45, 2.45 34.55"/></svg></div>
-                    <div class="face f4"><svg viewBox="0 0 100 100"><polygon points="50 0, 97.55 34.55, 79.39 90.45, 20.61 90.45, 2.45 34.55"/></svg></div>
-                    <div class="face f5"><svg viewBox="0 0 100 100"><polygon points="50 0, 97.55 34.55, 79.39 90.45, 20.61 90.45, 2.45 34.55"/></svg></div>
-                    <div class="face f6"><svg viewBox="0 0 100 100"><polygon points="50 0, 97.55 34.55, 79.39 90.45, 20.61 90.45, 2.45 34.55"/></svg></div>
-                    <div class="face f7"><svg viewBox="0 0 100 100"><polygon points="50 0, 97.55 34.55, 79.39 90.45, 20.61 90.45, 2.45 34.55"/></svg></div>
-                    <div class="face f8"><svg viewBox="0 0 100 100"><polygon points="50 0, 97.55 34.55, 79.39 90.45, 20.61 90.45, 2.45 34.55"/></svg></div>
-                    <div class="face f9"><svg viewBox="0 0 100 100"><polygon points="50 0, 97.55 34.55, 79.39 90.45, 20.61 90.45, 2.45 34.55"/></svg></div>
-                    <div class="face f10"><svg viewBox="0 0 100 100"><polygon points="50 0, 97.55 34.55, 79.39 90.45, 20.61 90.45, 2.45 34.55"/></svg></div>
-                    <div class="face f11"><svg viewBox="0 0 100 100"><polygon points="50 0, 97.55 34.55, 79.39 90.45, 20.61 90.45, 2.45 34.55"/></svg></div>
-                    <div class="face f12"><svg viewBox="0 0 100 100"><polygon points="50 0, 97.55 34.55, 79.39 90.45, 20.61 90.45, 2.45 34.55"/></svg></div>
-                </div>
+                <canvas id="torusCanvas" aria-label="Toro 3D interactivo con flujo de aire"></canvas>
+            </div>
             </div>
         </header>
 
@@ -466,44 +411,339 @@
             URL.revokeObjectURL(url);
         }
 
-        // --- LÓGICA DE ROTACIÓN 3D ---
-        const scene = document.getElementById('scene3d');
-        const shape = document.getElementById('shape3d');
-        let isDragging = false, startX, startY;
-        let currentRotationX = -20, currentRotationY = -20;
-        
-        scene?.addEventListener('mousedown', (e) => { 
-            isDragging = true; 
-            startX = e.clientX; 
-            startY = e.clientY; 
-            scene.style.cursor = 'grabbing'; 
-        });
-        
-        window.addEventListener('mouseup', () => { 
-            isDragging = false; 
-            if(scene) scene.style.cursor = 'grab'; 
-        });
-        
-        function animateLoop() {
-            if (!isDragging) {
-                currentRotationY += 0.15; 
+        // --- LÓGICA DEL TORO 3D CON FLUJO DE AIRE ---
+        (function initTorusAirflow() {
+            const scene = document.getElementById('scene3d');
+            const canvas = document.getElementById('torusCanvas');
+            if (!scene || !canvas) return;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+
+            const R = 1.02;
+            const r = 0.44;
+            const SEG_U = 28;
+            const SEG_V = 14;
+            const FOV = 3.6;
+            const CAM_Z = 3.6;
+            const TWO_PI = Math.PI * 2;
+
+            // Rotación inicial inclinada para mostrar el agujero central y la curva del toro
+            let rotX = 0.58;
+            let rotY = -0.35;
+            let velX = 0;
+            let velY = 0;
+            let isDragging = false;
+            let activePointerId = null;
+            let lastX = 0;
+            let lastY = 0;
+
+            let width = 340;
+            let height = 340;
+            let scale = 120;
+
+            function resize() {
+                const rect = scene.getBoundingClientRect();
+                width = Math.max(120, Math.round(rect.width || 340));
+                height = Math.max(120, Math.round(rect.height || 340));
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                canvas.width = Math.round(width * dpr);
+                canvas.height = Math.round(height * dpr);
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                scale = Math.min(width, height) * 0.345;
             }
-            if(shape) shape.style.transform = `rotateX(${currentRotationX}deg) rotateY(${currentRotationY}deg)`;
-            requestAnimationFrame(animateLoop);
-        }
+            resize();
+            window.addEventListener('resize', resize);
 
-        window.addEventListener('mousemove', (e) => {
-            if (!isDragging) return;
-            const deltaX = e.clientX - startX;
-            const deltaY = e.clientY - startY;
-            currentRotationY += deltaX * 0.4; 
-            currentRotationX -= deltaY * 0.4;
-            startX = e.clientX;
-            startY = e.clientY;
-        });
+            // Eventos Pointer (mouse + touch) con inercia
+            scene.addEventListener('pointerdown', (e) => {
+                isDragging = true;
+                activePointerId = e.pointerId;
+                lastX = e.clientX;
+                lastY = e.clientY;
+                velX = 0;
+                velY = 0;
+                try { scene.setPointerCapture(e.pointerId); } catch (_) {}
+                scene.style.cursor = 'grabbing';
+            });
+            scene.addEventListener('pointermove', (e) => {
+                if (!isDragging || e.pointerId !== activePointerId) return;
+                const dx = e.clientX - lastX;
+                const dy = e.clientY - lastY;
+                rotY += dx * 0.0085;
+                rotX += dy * 0.0085;
+                velY = dx * 0.0085;
+                velX = dy * 0.0085;
+                lastX = e.clientX;
+                lastY = e.clientY;
+            });
+            function endDrag(e) {
+                if (activePointerId !== null && e.pointerId !== activePointerId) return;
+                isDragging = false;
+                activePointerId = null;
+                scene.style.cursor = 'grab';
+            }
+            scene.addEventListener('pointerup', endDrag);
+            scene.addEventListener('pointercancel', endDrag);
 
-        if(shape) shape.style.transform = `rotateX(${currentRotationX}deg) rotateY(${currentRotationY}deg)`;
-        animateLoop();
+            // Preconstruir grid del toro (vértices 3D + normales en espacio objeto)
+            const grid = [];
+            for (let i = 0; i <= SEG_U; i++) {
+                const u = (i / SEG_U) * TWO_PI;
+                const cu = Math.cos(u);
+                const su = Math.sin(u);
+                const row = [];
+                for (let j = 0; j <= SEG_V; j++) {
+                    const v = (j / SEG_V) * TWO_PI;
+                    const cv = Math.cos(v);
+                    const sv = Math.sin(v);
+                    const ring = R + r * cv;
+                    row.push({
+                        x: ring * cu,
+                        y: r * sv,
+                        z: ring * su,
+                        nx: cv * cu,
+                        ny: sv,
+                        nz: cv * su
+                    });
+                }
+                grid.push(row);
+            }
+
+            // Corrientes de aire (44 estelas en 3 capas sobre la superficie del toro)
+            const streamlines = [];
+            const STREAM_COUNT = 44;
+            const STREAM_SEGMENTS = 14;
+            for (let i = 0; i < STREAM_COUNT; i++) {
+                const layer = i % 3;
+                const baseU = (i / STREAM_COUNT) * TWO_PI;
+                const seed = (i * 0.61803398875) % 1;
+                streamlines.push({
+                    u0: baseU,
+                    v0: seed * TWO_PI,
+                    speedV: 0.72 + (layer * 0.14) + ((i % 5) * 0.045),
+                    speedU: 0.16 + ((i % 4) * 0.03),
+                    len: 0.72 + (layer * 0.12) + ((i % 3) * 0.14),
+                    offsetR: r + 0.03 + layer * 0.055,
+                    width: 1.05 + (2 - layer) * 0.32,
+                    alpha: 0.56 + (2 - layer) * 0.12,
+                    hasHead: i % 2 === 0
+                });
+            }
+
+            // Partículas de aire sutiles viajando en el flujo toroidal + poloidal
+            const particles = [];
+            for (let i = 0; i < 36; i++) {
+                const layer = i % 3;
+                particles.push({
+                    u0: ((i * 2.399963) % TWO_PI),
+                    v0: ((i * 1.137) % TWO_PI),
+                    speedV: 0.9 + layer * 0.16,
+                    speedU: 0.2 + (i % 3) * 0.04,
+                    offsetR: r + 0.045 + layer * 0.06,
+                    radius: 1.15 + (2 - layer) * 0.35
+                });
+            }
+
+            // Dirección de luz suave frontal-superior-izquierda
+            const lx = -0.35, ly = -0.75, lz = 0.56;
+            const lLen = Math.hypot(lx, ly, lz);
+            const LDX = lx / lLen, LDY = ly / lLen, LDZ = lz / lLen;
+
+            let cosX = 1, sinX = 0, cosY = 1, sinY = 0;
+            function project(x, y, z) {
+                // Rotar alrededor de Y
+                const x1 = x * cosY + z * sinY;
+                const z1 = -x * sinY + z * cosY;
+                // Rotar alrededor de X
+                const y2 = y * cosX - z1 * sinX;
+                const z2 = y * sinX + z1 * cosX;
+                const persp = FOV / (FOV + z2 + CAM_Z - 1.2);
+                return {
+                    sx: width * 0.5 + x1 * scale * persp,
+                    sy: height * 0.5 + y2 * scale * persp,
+                    z: z2,
+                    p: persp
+                };
+            }
+
+            function rotateNormal(nx, ny, nz) {
+                const x1 = nx * cosY + nz * sinY;
+                const z1 = -nx * sinY + nz * cosY;
+                const y2 = ny * cosX - z1 * sinX;
+                const z2 = ny * sinX + z1 * cosX;
+                return { x: x1, y: y2, z: z2 };
+            }
+
+            function torusPoint(u, v, radiusTube) {
+                const cu = Math.cos(u), su = Math.sin(u);
+                const cv = Math.cos(v), sv = Math.sin(v);
+                const ring = R + radiusTube * cv;
+                return { x: ring * cu, y: radiusTube * sv, z: ring * su };
+            }
+
+            let time = 0;
+            let lastTs = performance.now();
+
+            function render(now) {
+                const dt = Math.min((now - lastTs) / 1000, 0.05);
+                lastTs = now;
+                time += dt;
+
+                if (!isDragging) {
+                    rotY += velY + 0.0032;
+                    rotX += velX;
+                    velX *= 0.94;
+                    velY *= 0.94;
+                    if (Math.abs(velX) < 0.0001) velX = 0;
+                    if (Math.abs(velY) < 0.0001) velY = 0;
+                }
+
+                cosX = Math.cos(rotX); sinX = Math.sin(rotX);
+                cosY = Math.cos(rotY); sinY = Math.sin(rotY);
+
+                ctx.clearRect(0, 0, width, height);
+
+                const drawList = [];
+
+                // Proyectar vértices de la malla del toro
+                const projGrid = [];
+                for (let i = 0; i <= SEG_U; i++) {
+                    const row = [];
+                    for (let j = 0; j <= SEG_V; j++) {
+                        const pt = grid[i][j];
+                        row.push(project(pt.x, pt.y, pt.z));
+                    }
+                    projGrid.push(row);
+                }
+
+                // Quads del toro
+                for (let i = 0; i < SEG_U; i++) {
+                    for (let j = 0; j < SEG_V; j++) {
+                        const p0 = projGrid[i][j];
+                        const p1 = projGrid[i + 1][j];
+                        const p2 = projGrid[i + 1][j + 1];
+                        const p3 = projGrid[i][j + 1];
+                        const avgZ = (p0.z + p1.z + p2.z + p3.z) * 0.25;
+
+                        const nObj = grid[i][j];
+                        const n = rotateNormal(nObj.nx, nObj.ny, nObj.nz);
+                        const diff = Math.max(0, n.x * LDX + n.y * LDY - n.z * LDZ);
+                        const depthT = Math.max(0, Math.min(1, (1.5 - avgZ) / 3.0));
+                        const frontBoost = n.z < 0 ? 1.0 : 0.45;
+
+                        const fillA = (0.025 + diff * 0.085) * frontBoost * (0.6 + depthT * 0.55);
+                        const strokeA = (0.12 + depthT * 0.34) * (n.z < 0 ? 1.05 : 0.62);
+
+                        drawList.push({
+                            z: avgZ,
+                            type: 'quad',
+                            p0, p1, p2, p3,
+                            fillA,
+                            strokeA
+                        });
+                    }
+                }
+
+                // Estelas de aire (flujo poloidal cruzando el centro + suave giro toroidal)
+                for (let s = 0; s < streamlines.length; s++) {
+                    const st = streamlines[s];
+                    const headV = st.v0 + time * st.speedV;
+                    const headU = st.u0 + time * st.speedU;
+                    const pts = [];
+                    let sumZ = 0;
+                    for (let k = 0; k <= STREAM_SEGMENTS; k++) {
+                        const f = k / STREAM_SEGMENTS;
+                        const v = headV - (1 - f) * st.len;
+                        const u = headU - (1 - f) * st.len * 0.22;
+                        const rawP = torusPoint(u, v, st.offsetR);
+                        const pp = project(rawP.x, rawP.y, rawP.z);
+                        pts.push(pp);
+                        sumZ += pp.z;
+                    }
+                    drawList.push({
+                        z: sumZ / (STREAM_SEGMENTS + 1) - 0.02,
+                        type: 'stream',
+                        pts,
+                        width: st.width,
+                        alpha: st.alpha,
+                        hasHead: st.hasHead
+                    });
+                }
+
+                // Partículas de aire
+                for (let p = 0; p < particles.length; p++) {
+                    const pt = particles[p];
+                    const v = pt.v0 + time * pt.speedV;
+                    const u = pt.u0 + time * pt.speedU;
+                    const rawP = torusPoint(u, v, pt.offsetR);
+                    const pp = project(rawP.x, rawP.y, rawP.z);
+                    drawList.push({
+                        z: pp.z - 0.03,
+                        type: 'particle',
+                        pp,
+                        radius: pt.radius
+                    });
+                }
+
+                // Ordenamiento pintor: de atrás (z mayor) hacia adelante (z menor)
+                drawList.sort((a, b) => b.z - a.z);
+
+                ctx.lineJoin = 'round';
+                ctx.lineCap = 'round';
+
+                for (let i = 0; i < drawList.length; i++) {
+                    const item = drawList[i];
+                    if (item.type === 'quad') {
+                        ctx.beginPath();
+                        ctx.moveTo(item.p0.sx, item.p0.sy);
+                        ctx.lineTo(item.p1.sx, item.p1.sy);
+                        ctx.lineTo(item.p2.sx, item.p2.sy);
+                        ctx.lineTo(item.p3.sx, item.p3.sy);
+                        ctx.closePath();
+                        ctx.fillStyle = `rgba(255, 85, 0, ${item.fillA.toFixed(3)})`;
+                        ctx.fill();
+                        ctx.strokeStyle = `rgba(255, 85, 0, ${item.strokeA.toFixed(3)})`;
+                        ctx.lineWidth = 0.72;
+                        ctx.stroke();
+                    } else if (item.type === 'stream') {
+                        const pts = item.pts;
+                        const depthT = Math.max(0.18, Math.min(1, (1.55 - item.z) / 3.0));
+                        for (let k = 1; k < pts.length; k++) {
+                            const f = k / (pts.length - 1);
+                            const a = item.alpha * depthT * (f * f) * 0.92;
+                            if (a < 0.03) continue;
+                            ctx.beginPath();
+                            ctx.moveTo(pts[k - 1].sx, pts[k - 1].sy);
+                            ctx.lineTo(pts[k].sx, pts[k].sy);
+                            ctx.strokeStyle = f > 0.78
+                                ? `rgba(255, 138, 76, ${Math.min(1, a * 1.15).toFixed(3)})`
+                                : `rgba(255, 92, 16, ${a.toFixed(3)})`;
+                            ctx.lineWidth = Math.max(0.55, item.width * f * (0.65 + depthT * 0.55));
+                            ctx.stroke();
+                        }
+                        if (item.hasHead) {
+                            const head = pts[pts.length - 1];
+                            const hA = Math.min(0.95, item.alpha * depthT * 1.1);
+                            ctx.beginPath();
+                            ctx.arc(head.sx, head.sy, 1.35 * head.p * 0.85, 0, TWO_PI);
+                            ctx.fillStyle = `rgba(255, 154, 96, ${hA.toFixed(3)})`;
+                            ctx.fill();
+                        }
+                    } else if (item.type === 'particle') {
+                        const depthT = Math.max(0.18, Math.min(1, (1.55 - item.z) / 3.0));
+                        const rDot = item.radius * item.pp.p * 0.72;
+                        ctx.beginPath();
+                        ctx.arc(item.pp.sx, item.pp.sy, Math.max(0.7, rDot), 0, TWO_PI);
+                        ctx.fillStyle = `rgba(255, 118, 46, ${(0.22 + depthT * 0.52).toFixed(3)})`;
+                        ctx.fill();
+                    }
+                }
+
+                requestAnimationFrame(render);
+            }
+
+            requestAnimationFrame(render);
+        })();
 
 
         // --- LÓGICA DEL JUEGO SNAKE ---
