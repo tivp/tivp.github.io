@@ -114,15 +114,19 @@
         }
         
         header {
+            position: relative;
             display: flex;
-            flex-direction: column;
             align-items: center;
-            text-align: center;
-            gap: 24px;
-            margin-bottom: 48px;
-            min-height: 0;
+            justify-content: space-between;
+            margin-bottom: 64px;
+            min-height: 430px;
         }
-        .header-content { max-width: 680px; }
+        .header-content {
+            position: relative;
+            z-index: 2;
+            max-width: 52%;
+            text-align: left;
+        }
         
         .badge-btn { 
             display: inline-flex; align-items: center; gap: 6px;
@@ -139,16 +143,18 @@
         h1 span { color: var(--primary); }
         header p { color: var(--text-muted); font-size: 1.2rem; line-height: 1.6; }
 
-        /* --- 3D TORO CON FLUJO DE AIRE --- */
+        /* --- 3D TORO CON FLUJO DE AIRE (FONDO CONTINUO DE LADO A LADO) --- */
         .scene-3d {
+            position: absolute;
+            top: -36px;
+            bottom: -36px;
+            left: calc(50% - 50vw);
             width: 100vw;
-            margin-left: calc(50% - 50vw);
-            height: 330px;
+            z-index: 0;
             display: flex;
             align-items: center;
             justify-content: center;
             cursor: grab;
-            position: relative;
             touch-action: none;
             user-select: none;
             -webkit-user-select: none;
@@ -593,12 +599,12 @@
             header {
                 flex-direction: column;
                 text-align: center;
-                gap: 18px;
+                gap: 12px;
                 min-height: 0;
                 padding-bottom: 12px;
             }
-            .header-content { max-width: 100%; }
-            .scene-3d { height: 250px; margin-bottom: 12px; }
+            .header-content { max-width: 100%; text-align: center; }
+            .scene-3d { position: relative; top: auto; bottom: auto; left: auto; margin-left: calc(50% - 50vw); height: 260px; margin-bottom: 12px; }
             .nitrome-title { font-size: 0.6rem; }
             .nitrome-footer { font-size: 0.5rem; }
             .nav-links { display: none; }
@@ -724,7 +730,7 @@
             URL.revokeObjectURL(url);
         }
 
-        // --- LÓGICA DEL TORO DE AIRE SOBRE MALLA CONTINUA DE LADO A LADO ---
+        // --- LÓGICA DEL TORO DE AIRE SOBRE MALLA DE FONDO CONTINUA DE LADO A LADO ---
         (function initAirTorusPlane() {
             const scene = document.getElementById('scene3d');
             const canvas = document.getElementById('torusCanvas');
@@ -733,17 +739,18 @@
             if (!ctx) return;
 
             const R = 0.92;
-            const PLANE_Y = 0.08;
-            const PLANE_HALF_Z = 1.55;
-            const GRID_X = 56;
-            const GRID_Z = 13;
+            const PLANE_Y = 0.1;
+            const PLANE_HALF_Z = 1.65;
+            const GRID_X = 64;
+            const GRID_Z = 16;
             const FOV = 4.6;
-            const CAM_Z = 4.3;
+            const CAM_Z = 4.25;
             const TWO_PI = Math.PI * 2;
+            const DEFAULT_ROT_Y = -0.12;
 
-            // Vista rasante horizontal para que la malla cruce de izquierda a derecha con la dona al centro
-            let rotX = 0.36;
-            let rotY = 0;
+            // Ángulo inclinado limpio para apreciar la cuadrícula completa y la perturbación de la dona
+            let rotX = 0.52;
+            let rotY = DEFAULT_ROT_Y;
             let velX = 0;
             let velY = 0;
             let isDragging = false;
@@ -752,20 +759,31 @@
             let lastY = 0;
 
             let width = window.innerWidth || 1200;
-            let height = 330;
-            let scale = 140;
-            let planeHalfX = 6.2;
+            let height = 460;
+            let centerX = width * 0.72;
+            let scale = 150;
+            let planeMinX = -7.0;
+            let planeMaxX = 3.8;
 
             function resize() {
                 const rect = scene.getBoundingClientRect();
                 width = Math.max(240, Math.round(rect.width || window.innerWidth || 1200));
-                height = Math.max(180, Math.round(rect.height || 330));
+                height = Math.max(200, Math.round(rect.height || 460));
                 const dpr = Math.min(window.devicePixelRatio || 1, 2);
                 canvas.width = Math.round(width * dpr);
                 canvas.height = Math.round(height * dpr);
                 ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-                scale = Math.min(height * 0.42, width * 0.28);
-                planeHalfX = Math.max(2.8, Math.min(9.0, (width / Math.max(1, height)) * 2.15));
+
+                if (width > 768) {
+                    centerX = width * 0.5 + Math.min(width * 0.24, 240);
+                    scale = Math.min(height * 0.36, width * 0.22);
+                } else {
+                    centerX = width * 0.5;
+                    scale = Math.min(height * 0.42, width * 0.28);
+                }
+                const safeScale = Math.max(1, scale);
+                planeMinX = -Math.max(3.6, (centerX / safeScale) * 1.45);
+                planeMaxX = Math.max(2.6, ((width - centerX) / safeScale) * 1.45);
             }
             resize();
             window.addEventListener('resize', resize);
@@ -785,10 +803,10 @@
                 if (!isDragging || e.pointerId !== activePointerId) return;
                 const dx = e.clientX - lastX;
                 const dy = e.clientY - lastY;
-                rotY += dx * 0.007;
-                rotX = Math.max(-0.55, Math.min(1.15, rotX + dy * 0.007));
-                velY = dx * 0.007;
-                velX = dy * 0.007;
+                rotY += dx * 0.0068;
+                rotX = Math.max(-0.35, Math.min(1.18, rotX + dy * 0.0068));
+                velY = dx * 0.0068;
+                velX = dy * 0.0068;
                 lastX = e.clientX;
                 lastY = e.clientY;
             });
@@ -801,7 +819,7 @@
             scene.addEventListener('pointerup', endDrag);
             scene.addEventListener('pointercancel', endDrag);
 
-            // 104 estelas fluidas en 4 capas concéntricas: dona hecha exclusivamente de aire dentro de la malla
+            // 104 estelas fluidas en 4 capas concéntricas: dona hecha exclusivamente de aire
             const streamlines = [];
             const STREAM_COUNT = 104;
             const STREAM_SEGMENTS = 15;
@@ -824,7 +842,7 @@
                 });
             }
 
-            // 56 motas de aire (40 en la dona central + 16 corrientes rasantes de izquierda a derecha)
+            // 56 motas de aire (40 en la dona + 16 corrientes rasantes a lo largo de la malla)
             const particles = [];
             for (let i = 0; i < 40; i++) {
                 const layer = i % 4;
@@ -842,9 +860,9 @@
                 particles.push({
                     kind: 'band',
                     t0: (i / 16),
-                    z: ((i % 7) / 6 - 0.5) * PLANE_HALF_Z * 1.72,
-                    speed: 0.065 + (i % 4) * 0.022,
-                    radius: 0.75 + (i % 2) * 0.35
+                    z: ((i % 7) / 6 - 0.5) * PLANE_HALF_Z * 1.7,
+                    speed: 0.058 + (i % 4) * 0.02,
+                    radius: 0.75 + (i % 2) * 0.32
                 });
             }
 
@@ -856,33 +874,33 @@
                 const z2 = y * sinX + z1 * cosX;
                 const persp = FOV / (FOV + z2 + CAM_Z - 1.5);
                 return {
-                    sx: width * 0.5 + x1 * scale * persp,
+                    sx: centerX + x1 * scale * persp,
                     sy: height * 0.5 + y2 * scale * persp,
                     z: z2,
                     p: persp
                 };
             }
 
-            // Perturbación física dentro de la malla provocada por la dona de aire en el centro
+            // Perturbación suave y orgánica dentro de la malla provocada por la dona de aire
             function samplePlane(x, z, time) {
                 const rho = Math.hypot(x, z);
                 const dr = rho - R;
-                const ring = Math.exp(-(dr * dr) / 0.17);
-                const core = Math.exp(-(rho * rho) / 0.15);
-                const wave = Math.sin(rho * 4.5 - time * 2.4) * Math.exp(-rho * 0.58) * 0.048;
-                const breeze = Math.sin(x * 1.15 - time * 1.45 + z * 0.85) * 0.014;
-                const dy = 0.34 * ring - 0.22 * core + wave + breeze;
-                const presence = Math.min(1, ring * 0.96 + core * 0.78 + Math.max(0, Math.abs(wave) * 4.2));
+                const ring = Math.exp(-(dr * dr) / 0.22);
+                const core = Math.exp(-(rho * rho) / 0.22);
+                const wave = Math.sin(rho * 4.2 - time * 2.2) * Math.exp(-rho * 0.55) * 0.038;
+                const breeze = Math.sin(x * 1.05 - time * 1.35 + z * 0.8) * 0.012;
+                const dy = 0.26 * ring - 0.14 * core + wave + breeze;
+                const presence = Math.min(1, ring * 0.94 + core * 0.72 + Math.max(0, Math.abs(wave) * 3.6));
                 const zNorm = Math.abs(z) / PLANE_HALF_Z;
-                const zFade = Math.max(0, Math.min(1, (1.0 - zNorm) / 0.36));
-                const xNorm = Math.abs(x) / planeHalfX;
-                const xFade = Math.max(0, Math.min(1, (1.04 - xNorm) / 0.22));
+                const zFade = Math.max(0, Math.min(1, (1.0 - zNorm) / 0.34));
+                const edgeDist = x < 0 ? (x - planeMinX) / Math.max(0.5, -planeMinX * 0.16) : (planeMaxX - x) / Math.max(0.5, planeMaxX * 0.18);
+                const xFade = Math.max(0, Math.min(1, edgeDist));
                 const smoothZ = zFade * zFade * (3 - 2 * zFade);
                 const smoothX = xFade * xFade * (3 - 2 * xFade);
                 return { y: PLANE_Y + dy, presence, fade: smoothZ * smoothX };
             }
 
-            // Posición 3D de una partícula en la dona de aire anidada dentro del plano central
+            // Posición 3D de una partícula en la dona de aire anidada dentro del plano
             function airTorusPoint(u, v, tubeR, turb) {
                 const cu = Math.cos(u), su = Math.sin(u);
                 const cv = Math.cos(v), sv = Math.sin(v);
@@ -904,13 +922,12 @@
                 time += dt;
 
                 if (!isDragging) {
-                    rotY = (rotY + velY) * 0.985;
-                    rotX = Math.max(-0.55, Math.min(1.15, rotX + velX));
+                    rotY += velY + (DEFAULT_ROT_Y - rotY) * 0.015;
+                    rotX = Math.max(-0.35, Math.min(1.18, rotX + velX));
                     velX *= 0.93;
                     velY *= 0.93;
                     if (Math.abs(velX) < 0.0001) velX = 0;
                     if (Math.abs(velY) < 0.0001) velY = 0;
-                    if (Math.abs(rotY) < 0.0003) rotY = 0;
                 }
 
                 cosX = Math.cos(rotX); sinX = Math.sin(rotX);
@@ -920,11 +937,11 @@
 
                 const drawList = [];
 
-                // 1. Malla continua de izquierda a derecha con su perturbación central
+                // 1. Malla continua de lado a lado (detrás del título a la izquierda y perturbada a la derecha)
                 const planeGrid = [];
                 for (let ix = 0; ix <= GRID_X; ix++) {
-                    const tx = (ix / GRID_X) * 2 - 1;
-                    const x = tx * planeHalfX;
+                    const fx = ix / GRID_X;
+                    const x = planeMinX + (planeMaxX - planeMinX) * fx;
                     const row = [];
                     for (let iz = 0; iz <= GRID_Z; iz++) {
                         const tz = (iz / GRID_Z) * 2 - 1;
@@ -979,7 +996,7 @@
                     }
                 }
 
-                // 2. Dona de aire en el centro (intercalada por profundidad z con la malla)
+                // 2. Dona de aire en la mitad derecha (desktop) / centrada (móvil)
                 for (let s = 0; s < streamlines.length; s++) {
                     const st = streamlines[s];
                     const headV = st.v0 + time * st.speedV;
@@ -1005,7 +1022,7 @@
                     });
                 }
 
-                // 3. Motas de aire (en la dona central y corriendo a lo largo de la malla)
+                // 3. Motas de aire (dona + corriente rasante por toda la malla)
                 for (let i = 0; i < particles.length; i++) {
                     const pt = particles[i];
                     if (pt.kind === 'torus') {
@@ -1016,7 +1033,7 @@
                         drawList.push({ z: pp.z - 0.01, type: 'particle', pp, radius: pt.radius, isBand: false });
                     } else {
                         const t = (pt.t0 + time * pt.speed) % 1;
-                        const x = (t * 2 - 1) * planeHalfX;
+                        const x = planeMinX + (planeMaxX - planeMinX) * t;
                         const s = samplePlane(x, pt.z, time);
                         const pp = project(x, s.y - 0.04, pt.z);
                         drawList.push({ z: pp.z - 0.01, type: 'particle', pp, radius: pt.radius, isBand: true, fade: s.fade, presence: s.presence });
@@ -1036,7 +1053,7 @@
                         const rr = Math.round(148 + (255 - 148) * t);
                         const gg = Math.round(163 + (85 - 163) * t);
                         const bb = Math.round(184 + (0 - 184) * t);
-                        const alpha = (0.15 + t * 0.44) * item.fade;
+                        const alpha = (0.16 + t * 0.44) * item.fade;
                         ctx.beginPath();
                         ctx.moveTo(item.a.sx, item.a.sy);
                         ctx.lineTo(item.b.sx, item.b.sy);
