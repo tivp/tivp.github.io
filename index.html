@@ -131,6 +131,34 @@
         .badge-btn i { font-weight: normal; }
         .badge-btn:hover { background: var(--primary); color: white; transform: translateY(-2px); }
 
+        .hero-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 28px;
+        }
+        .btn-adb-doctor {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: var(--primary);
+            color: #FFFFFF;
+            text-decoration: none;
+            font-family: 'Outfit', sans-serif;
+            font-weight: 700;
+            font-size: 1rem;
+            padding: 13px 24px;
+            border-radius: 30px;
+            box-shadow: 0 8px 20px rgba(255, 85, 0, 0.25);
+            transition: transform 0.2s, box-shadow 0.2s, filter 0.2s;
+        }
+        .btn-adb-doctor i { font-size: 1.2rem; font-weight: normal; }
+        .btn-adb-doctor:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 26px rgba(255, 85, 0, 0.35);
+            filter: brightness(1.05);
+        }
+
         h1 { font-family: 'Outfit', sans-serif; font-size: 4rem; line-height: 1; margin-bottom: 20px; color: var(--text-main); letter-spacing: -2px; }
         h1 span { color: var(--primary); }
         header p { color: var(--text-muted); font-size: 1.2rem; line-height: 1.6; }
@@ -349,6 +377,7 @@
                 padding-bottom: 40px;
             }
             .header-content { max-width: 100%; }
+            .hero-actions { justify-content: center; }
             .scene-3d { margin-bottom: 30px; }
             .nav-links { display: none; }
             .donate-grid { grid-template-columns: 1fr; }
@@ -371,7 +400,8 @@
             <ul class="nav-links">
                 <li><a href="#"><i class="ri-home-4-line"></i> Inicio</a></li>
                 <!-- Proyectos ahora enlaza a la sección de juegos como showcase -->
-                <li><a href="#juegos"><i class="ri-gamepad-line"></i> Proyectos</a></li> 
+                <li><a href="#juegos"><i class="ri-gamepad-line"></i> Proyectos</a></li>
+                <li><a href="/adb-doctor/"><i class="ri-shield-check-line"></i> ADB Doctor</a></li> 
                 <li><a href="#scripts"><i class="ri-code-s-slash-line"></i> Scripts</a></li>
                 <li><a href="#donaciones" class="btn-donate-menu"><i class="ri-cup-line"></i> Donar</a></li>
             </ul>
@@ -388,6 +418,11 @@
                 
                 <h1>Los Proyectos<br>de <span>Tomás</span></h1>
                 <p>Arrastra el dodecaedro para explorar. Un repositorio de código moderno, limpio y construido con estilo.</p>
+                <div class="hero-actions">
+                    <a href="/adb-doctor/" class="btn-adb-doctor">
+                        <i class="ri-shield-check-line"></i> ADB Doctor
+                    </a>
+                </div>
             </div>
 
             <!-- DODECAEDRO 3D -->
