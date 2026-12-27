@@ -105,8 +105,8 @@
       cursor: pointer;
       font-size: 12px;
     }
-    .menu-btn:focus-visible { outline: none; background: #3d3d3d; color: #fff; }
-    .menu-btn:hover, .menu-btn.open {
+    .menu-btn:focus-visible:not(:disabled) { outline: none; background: #3d3d3d; color: #fff; }
+    .menu-btn:hover:not(:disabled), .menu-btn.open:not(:disabled) {
       background: #3d3d3d;
       color: #fff;
     }
@@ -153,7 +153,13 @@
     .tb-btn:focus-visible { outline: none; background: #3e3e3e; color: #fff; }
     .tb-btn.active { background: #0f3f63; color: #fff; }
     .tb-btn.icon-only { width: 28px; padding: 0; justify-content: center; }
-    .tb-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+    .tb-btn:disabled, .menu-btn:disabled, .si-tab:disabled, .win-btn:disabled {
+      opacity: 0.36;
+      filter: grayscale(1);
+      cursor: not-allowed;
+    }
+    #siWindow.is-disconnected #btnConnect { background: #0f3f63; color: #fff; }
+    #siWindow.is-disconnected #btnConnect:hover { background: #145382; color: #fff; }
     .tb-btn svg { width: 14px; height: 14px; flex: 0 0 14px; }
     .tb-sep { width: 1px; height: 18px; align-self: center; background: #464646; margin: 0 2px; flex: 0 0 1px; }
 
@@ -171,6 +177,7 @@
       flex: 0 0 auto;
     }
     .tb-search:focus-within { border-color: var(--win-accent); }
+    .tb-search.disabled { opacity: 0.4; filter: grayscale(1); pointer-events: none; }
     .tb-search input {
       flex: 1;
       min-width: 0;
@@ -237,7 +244,7 @@
     .si-tab:focus { outline: none; }
     .si-tab:focus-visible { outline: none; background: #333333; color: #fff; }
     .si-tab:first-child { border-left: 0; }
-    .si-tab:hover { background: #333333; color: #fff; }
+    .si-tab:hover:not(:disabled) { background: #333333; color: #fff; }
     .si-tab.active {
       background: #1e1e1e;
       color: #ffffff;
@@ -990,6 +997,7 @@
     /* Combobox DNS con latencia a la izquierda y servidor a la derecha */
     .dns-combo { position: relative; flex: 1; min-width: 240px; }
     .dns-combo.disabled { opacity: 0.48; pointer-events: none; }
+    .opt-disconn-banner { background: #2c2415; border-color: #7a5c1d; color: #f0cf86; }
     .dns-trigger {
       width: 100%;
       height: 26px;
@@ -1424,6 +1432,9 @@
         <span>Valores de fábrica (Android vanilla) seleccionados en todos los desplegables. Pulsa «Guardar cambios» para aplicarlos.</span>
         <button type="button" class="win-btn sm" id="btnOptFactoryClear">Limpiar</button>
       </div>
+      <div id="optDisconnectedBanner" class="opt-factory-banner opt-disconn-banner hidden">
+        <span>No hay ningún dispositivo conectado. Conecta un teléfono por USB para leer y aplicar ajustes.</span>
+      </div>
       <div class="opt-group">
         <div class="opt-group-head">
           <span>Actualización automática y respaldo</span>
@@ -1680,19 +1691,6 @@
       return 'try_am() { o=$(am start --user 0 "$@" 2>&1); if echo "$o" | grep -qiE "Starting:" && ! echo "$o" | grep -qiE "Error:|Exception|unable to resolve|does not exist|Permission Denial"; then return 0; else return 1; fi; }; if try_am -a com.android.settings.BUTTON_NAVIGATION_SETTINGS; then echo "VIA:nav-settings-action"; elif try_am -n \'com.android.settings/.Settings$ButtonNavigationSettingsActivity\'; then echo "VIA:nav-settings-activity"; elif try_am -n com.android.settings/.SubSettings -e :android:show_fragment com.android.settings.gestures.ButtonNavigationSettingsFragment; then echo "VIA:nav-settings-fragment"; else echo "FAIL:No se encontró la pantalla oculta Navegación con botones en esta ROM"; fi';
     }
 
-    function buildHomeShortPressCmd(mode) {
-      const head = 'ok=0; sec=0; u="--user 0"; settings get --user 0 global device_provisioned >/dev/null 2>&1 || u=""; run_s() { o=$(settings "$@" 2>&1); if echo "$o" | grep -qiE "SecurityException|Permission Denial|Error:|Exception"; then sec=1; else ok=$((ok+1)); fi; }; ';
-      const body = mode === "assistant"
-        ? "run_s put $u secure sysui_nav_bar 'space,back;key(219:android/17301668);recent,space'; "
-        : mode === "factory"
-          ? 'run_s delete $u secure sysui_nav_bar; '
-          : "run_s put $u secure sysui_nav_bar 'space,back;space;recent,space'; ";
-      const tail = mode === "factory"
-        ? 'if [ $ok -eq 0 ] && [ $sec -eq 1 ]; then echo "FAIL:SecurityException: permiso denegado en sysui_nav_bar"; elif [ $ok -eq 0 ]; then echo "FAIL:No se pudo escribir sysui_nav_bar"; else echo "VIA:setting-ok"; fi'
-        : 'sdk=$(getprop ro.build.version.sdk 2>/dev/null); miui=$(getprop ro.miui.ui.version.name 2>/dev/null); if [ $ok -eq 0 ] && [ $sec -eq 1 ]; then echo "FAIL:SecurityException: permiso denegado en sysui_nav_bar"; elif [ $ok -eq 0 ]; then echo "FAIL:No se pudo escribir sysui_nav_bar"; elif [ -n "$miui" ] || [ "${sdk:-0}" -ge 29 ]; then echo "VIA:nav-short-limited"; else echo "VIA:setting-ok"; fi';
-      return head + body + tail;
-    }
-
     function buildHomeLongPressCmd(mode) {
       const head = 'ok=0; sec=0; u="--user 0"; settings get --user 0 global device_provisioned >/dev/null 2>&1 || u=""; run_s() { o=$(settings "$@" 2>&1); if echo "$o" | grep -qiE "SecurityException|Permission Denial|Error:|Exception"; then sec=1; else ok=$((ok+1)); fi; }; try_am() { o=$(am start --user 0 "$@" 2>&1); if echo "$o" | grep -qiE "Starting:" && ! echo "$o" | grep -qiE "Error:|Exception|unable to resolve|does not exist|Permission Denial"; then return 0; else return 1; fi; }; ';
       const body = mode === "assistant"
@@ -1711,28 +1709,6 @@
       { id: "no_charge_snd", ns: "global", key: "charging_sounds_enabled", value: "0", tweakValue: "0", factoryValue: "__DELETE__", fallbackOrig: "1", options: [{ v: "0", label: "Silenciar" }, { v: "__DELETE__", label: "Fábrica (activado)" }], name: "Sonido al conectar cargador", desc: "Efecto de audio al enchufar el cable.", checked: false },
       { id: "split_any", ns: "global", key: "force_resizable_activities", value: "1", tweakValue: "1", factoryValue: "__DELETE__", fallbackOrig: "0", options: [{ v: "1", label: "Forzar en todas" }, { v: "__DELETE__", label: "Fábrica (desactivada)" }], name: "Pantalla dividida forzada", desc: "Multiventana en apps que la bloquean.", checked: false },
       { id: "clean_bar", ns: "secure", key: "icon_blacklist", value: "rotate,headset,nfc,volte,ims,alarm_clock", tweakValue: "rotate,headset,nfc,volte,ims,alarm_clock", factoryValue: "__DELETE__", fallbackOrig: "", options: [{ v: "rotate,headset,nfc,volte,ims,alarm_clock", label: "Ocultar iconos" }, { v: "__DELETE__", label: "Fábrica (todos visibles)" }], name: "Iconos fijos de la barra", desc: "Rotación, NFC, auriculares, VoLTE y alarma.", checked: false },
-      {
-        id: "nav_home_short",
-        ns: "secure",
-        key: "sysui_nav_bar",
-        value: "none",
-        tweakValue: "none",
-        factoryValue: "factory",
-        fallbackOrig: null,
-        options: [
-          { v: "assistant", label: "Asistente" },
-          { v: "factory", label: "Inicio (Fábrica)" },
-          { v: "none", label: "Nada" }
-        ],
-        customCmds: {
-          assistant: buildHomeShortPressCmd("assistant"),
-          factory: buildHomeShortPressCmd("factory"),
-          none: buildHomeShortPressCmd("none")
-        },
-        name: "Botón Inicio (pulsación corta)",
-        desc: "Clic en el círculo vía sysui_nav_bar (Android 7–9 / AOSP; limitado en HyperOS/Android 10+).",
-        checked: false
-      },
       {
         id: "nav_home_btn",
         ns: "system",
@@ -3502,12 +3478,69 @@
       }
     }
 
+    function syncDisconnectedUi() {
+      const off = !deviceConnected;
+      const win = $("siWindow");
+      if (win && win.classList) win.classList.toggle("is-disconnected", off);
+      if ($("btnConnect")) $("btnConnect").disabled = false;
+      const tbIds = [
+        "btnRefresh", "btnOptions", "btnSysInfo", "btnToggleSysProc",
+        "btnToggleDisabled", "btnChooseCols", "btnBackupApk", "btnRestoreApk",
+        "btnTestNotify", "btnSyncThreats"
+      ];
+      for (const id of tbIds) if ($(id)) $(id).disabled = off;
+
+      document.querySelectorAll("#siTabs .si-tab").forEach(btn => {
+        btn.disabled = off && btn.dataset?.tab !== "threats";
+      });
+      const searchOff = off && activeTab !== "threats";
+      const searchWrap = document.querySelector(".tb-search");
+      if (searchWrap && searchWrap.classList) searchWrap.classList.toggle("disabled", searchOff);
+      for (const id of ["searchInput", "btnSearchCase", "btnSearchSusp", "btnSearchClear"]) {
+        if ($(id)) $(id).disabled = searchOff;
+      }
+      document.querySelectorAll('#siMenuBar .menu-btn[data-menu="actions"]').forEach(btn => {
+        btn.disabled = off;
+      });
+
+      if ($("optDisconnectedBanner")) $("optDisconnectedBanner").classList.toggle("hidden", !off);
+      const optIds = [
+        "btnOptFactory", "btnOptFactoryClear", "btnMeasureDns", "btnToggleAnim",
+        "btnToggleScreen", "btnToggleHidden", "btnToggleMaint", "btnOpenNavSettings",
+        "btnDiagHomeBtn", "btnCopyCmd", "btnOptRevert", "btnOptApply",
+        "chkDns", "chkBackupApkBeforeRemove", "chkShowSystemApps", "selTaskInterval", "inpNextDnsId"
+      ];
+      for (const id of optIds) if ($(id)) $(id).disabled = off;
+      if ($("dnsCombo") && $("dnsCombo").classList) {
+        $("dnsCombo").classList.toggle("disabled", off || !($("chkDns") && $("chkDns").checked));
+      }
+      if (off) closeDnsMenu();
+      for (const lid of ["animList", "screenList", "hiddenList", "maintList"]) {
+        const container = $(lid);
+        if (!container) continue;
+        container.querySelectorAll("input, select").forEach(el => {
+          if (off) {
+            el.disabled = true;
+          } else if (el.tagName === "INPUT") {
+            el.disabled = false;
+          } else {
+            const ds = el.dataset || {};
+            if (ds.animSel !== undefined) el.disabled = !ANIMATIONS[+ds.animSel]?.checked;
+            else if (ds.screenSel !== undefined) el.disabled = !SCREEN_SETTINGS[+ds.screenSel]?.checked;
+            else if (ds.hiddenSel !== undefined) el.disabled = !HIDDEN_SETTINGS[+ds.hiddenSel]?.checked;
+            else el.disabled = false;
+          }
+        });
+      }
+    }
+
     function setConnected(on, busy = false) {
       deviceConnected = on; isBusyNow = busy;
       $("btnConnectLbl").textContent = on ? "Desconectar" : "Conectar USB";
       $("btnConnect").title = on ? "Desconectar teléfono USB" : "Conectar teléfono Android por USB";
       updateDeviceHeaderTag();
       if (!on) stopLiveLoop(false);
+      syncDisconnectedUi();
       updateStatusBar();
       updateEmptyState();
     }
@@ -4023,11 +4056,7 @@
             psErr(`${op.label} -> ${rec.detail}`);
           } else {
             rec.status = "confirmado";
-            if (via === "nav-short-limited") {
-              rec.detail = "Escrito en sysui_nav_bar, pero Android 10+ / MIUI / HyperOS ignora cambios al toque corto por ADB (usa «Pulsación larga»)";
-              warnsCount++;
-              psWarn(`${op.label} -> ${rec.detail}`);
-            } else if (via === "home-long-opened-ui") {
+            if (via === "home-long-opened-ui") {
               rec.detail = "ADB bloqueado por Xiaomi — se abrió «Navegación con botones» en el móvil para cambiar el interruptor";
               warnsCount++;
               psWarn(`${op.label} -> ${rec.detail}`);
@@ -4868,43 +4897,44 @@
           { label: deviceConnected ? "Reconectar por USB" : "Conectar por USB…", action: () => connectDeviceInteractive() },
           { label: "Desconectar", disabled: !deviceConnected, action: async () => { stopLiveLoop(false); await adb.close(); setConnected(false); showAlert("Desconectado."); } },
           "---",
-          { label: "Respaldar APK seleccionado (.zip)", disabled: !selectedPkgs.size, action: async () => { if (!deviceConnected && !(await connectDeviceInteractive())) return; setBusy(true); try { await backupSelectedApksToZip([...selectedPkgs]); } finally { setBusy(false); } } },
-          { label: "Restaurar APKs desde .zip…", action: () => $("fileRestoreApkZip").click() },
+          { label: "Respaldar APK seleccionado (.zip)", disabled: !deviceConnected || !selectedPkgs.size, action: async () => { if (!deviceConnected && !(await connectDeviceInteractive())) return; setBusy(true); try { await backupSelectedApksToZip([...selectedPkgs]); } finally { setBusy(false); } } },
+          { label: "Restaurar APKs desde .zip…", disabled: !deviceConnected, action: () => $("fileRestoreApkZip").click() },
           "---",
           { label: "Probar aviso web + vibración en móvil", disabled: !deviceConnected, action: () => testPhoneNotify() },
           { label: "Apagar Depuración USB en el teléfono", danger: true, disabled: !deviceConnected, action: () => disableUsbDebugging() }
         ],
         view: [
-          { label: "Información del sistema", shortcut: "Ctrl+I", action: () => openSysInfoDialog() },
+          { label: "Información del sistema", shortcut: "Ctrl+I", disabled: !deviceConnected, action: () => openSysInfoDialog() },
           "---",
-          { label: "Mostrar procesos del sistema", mark: showSystemInProcesses ? "✓" : "", action: () => toggleSysProc() },
-          { label: "Mostrar apps desactivadas", mark: showDisabledApps ? "✓" : "", action: () => toggleDisabledApps() },
-          { label: "Solo sospechosas / fuera de Play Store", mark: searchOnlySuspicious ? "✓" : "", action: () => { searchOnlySuspicious = !searchOnlySuspicious; $("btnSearchSusp").classList.toggle("active", searchOnlySuspicious); renderGrid(); } },
+          { label: "Mostrar procesos del sistema", mark: showSystemInProcesses ? "✓" : "", disabled: !deviceConnected, action: () => toggleSysProc() },
+          { label: "Mostrar apps desactivadas", mark: showDisabledApps ? "✓" : "", disabled: !deviceConnected, action: () => toggleDisabledApps() },
+          { label: "Solo sospechosas / fuera de Play Store", mark: searchOnlySuspicious ? "✓" : "", disabled: !deviceConnected && activeTab !== "threats", action: () => { searchOnlySuspicious = !searchOnlySuspicious; $("btnSearchSusp").classList.toggle("active", searchOnlySuspicious); renderGrid(); } },
           { label: "Borde superior pintado en pestañas", mark: tabTopAccentEnabled ? "✓" : "", action: () => toggleTabTopAccent() },
-          { label: "Elegir columnas…", action: () => openChooseColumnsDialog(colGroupForTab(activeTab)) },
+          { label: "Elegir columnas…", disabled: !deviceConnected && activeTab !== "threats", action: () => openChooseColumnsDialog(colGroupForTab(activeTab)) },
           "---",
-          { label: "Actualizar", shortcut: "F5", action: () => refreshAllNow() },
+          { label: "Actualizar", shortcut: "F5", disabled: !deviceConnected, action: () => refreshAllNow() },
           {
             label: "Intervalo de actualización",
+            disabled: !deviceConnected,
             submenu: REFRESH_INTERVALS.map(opt => ({
               label: opt.label,
               mark: refreshIntervalMs === opt.ms ? "•" : "",
               action: () => setRefreshInterval(opt.ms)
             }))
           },
-          { label: "Actualizar automáticamente", shortcut: "F6", mark: autoRefreshEnabled ? "✓" : "", action: () => toggleAutoRefresh() },
+          { label: "Actualizar automáticamente", shortcut: "F6", mark: autoRefreshEnabled ? "✓" : "", disabled: !deviceConnected, action: () => toggleAutoRefresh() },
           "---",
           { label: "Leyenda de colores…", action: () => $("helpDialog").showModal() }
         ],
         tools: [
-          { label: "Información del sistema…", action: () => openSysInfoDialog() },
-          { label: "Opciones y ajustes rápidos…", action: () => openOptionsDialog() },
+          { label: "Información del sistema…", disabled: !deviceConnected, action: () => openSysInfoDialog() },
+          { label: "Opciones y ajustes rápidos…", disabled: !deviceConnected, action: () => openOptionsDialog() },
           "---",
-          { label: "Actualizar base online de virus", action: () => syncOnlineDangerousLists(true) },
+          { label: "Actualizar base online de virus", disabled: !deviceConnected, action: () => syncOnlineDangerousLists(true) },
           { label: "Exportar respaldo JSON…", action: () => exportBackupJson() },
           { label: "Importar respaldo JSON…", action: () => $("fileImportJson").click() },
           "---",
-          { label: "Copiar comando ADB (Opciones)", action: () => copyOptionsAdbCmd() },
+          { label: "Copiar comando ADB (Opciones)", disabled: !deviceConnected, action: () => copyOptionsAdbCmd() },
           { label: "Limpiar registro", action: () => { $("psConsole").innerHTML = ""; psInfo("Registro limpiado."); } }
         ],
         actions: appActionMenuItems([...selectedPkgs]),
@@ -5122,12 +5152,13 @@
     }
 
     function renderOptionsLists() {
+      const off = !deviceConnected;
       renderDnsCombo();
       $("inpNextDnsId").classList.toggle("hidden", selectedDnsId !== "nextdns");
       $("animList").innerHTML = ANIMATIONS.map((a, i) => `
         <div class="opt-row" style="align-items:center;justify-content:space-between;">
-          <label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" data-anim="${i}" autocomplete="off" ${a.checked ? "checked" : ""}><span>${escHtml(a.name)}</span></label>
-          <select class="win-select" data-anim-sel="${i}" autocomplete="off" ${a.checked ? "" : "disabled"}>
+          <label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" data-anim="${i}" autocomplete="off" ${a.checked ? "checked" : ""} ${off ? "disabled" : ""}><span>${escHtml(a.name)}</span></label>
+          <select class="win-select" data-anim-sel="${i}" autocomplete="off" ${!off && a.checked ? "" : "disabled"}>
             <option value="0.5" ${a.value === "0.5" ? "selected" : ""}>0,5× Rápidas</option>
             <option value="0" ${a.value === "0" ? "selected" : ""}>0× Sin animaciones</option>
             <option value="1.0" ${a.value === "1.0" ? "selected" : ""}>1,0× Fábrica</option>
@@ -5135,21 +5166,138 @@
         </div>`).join("");
       const renderToggleRow = (item, i, kind) => `
         <div class="opt-row" style="align-items:center;justify-content:space-between;">
-          <label style="display:flex;align-items:flex-start;gap:8px;min-width:0;flex:1;"><input type="checkbox" data-${kind}="${i}" autocomplete="off" ${item.checked ? "checked" : ""}><span>${escHtml(item.name)}<small>${escHtml(item.desc)}</small></span></label>
-          <select class="win-select" data-${kind}-sel="${i}" autocomplete="off" ${item.checked ? "" : "disabled"}>${item.options.map(o => `<option value="${escHtml(o.v)}" ${item.value === o.v ? "selected" : ""}>${escHtml(o.label)}</option>`).join("")}</select>
+          <label style="display:flex;align-items:flex-start;gap:8px;min-width:0;flex:1;"><input type="checkbox" data-${kind}="${i}" autocomplete="off" ${item.checked ? "checked" : ""} ${off ? "disabled" : ""}><span>${escHtml(item.name)}<small>${escHtml(item.desc)}</small></span></label>
+          <select class="win-select" data-${kind}-sel="${i}" autocomplete="off" ${!off && item.checked ? "" : "disabled"}>${item.options.map(o => `<option value="${escHtml(o.v)}" ${item.value === o.v ? "selected" : ""}>${escHtml(o.label)}</option>`).join("")}</select>
         </div>`;
       $("screenList").innerHTML = SCREEN_SETTINGS.map((s, i) => renderToggleRow(s, i, "screen")).join("");
       $("hiddenList").innerHTML = HIDDEN_SETTINGS.map((h, i) => renderToggleRow(h, i, "hidden")).join("");
-      $("maintList").innerHTML = MAINT_TASKS.map((m, i) => `<label class="opt-row"><input type="checkbox" data-maint="${i}" autocomplete="off" ${m.checked ? "checked" : ""}><span>${escHtml(m.name)}<small>${escHtml(m.desc)}</small></span></label>`).join("");
+      $("maintList").innerHTML = MAINT_TASKS.map((m, i) => `<label class="opt-row"><input type="checkbox" data-maint="${i}" autocomplete="off" ${m.checked ? "checked" : ""} ${off ? "disabled" : ""}><span>${escHtml(m.name)}<small>${escHtml(m.desc)}</small></span></label>`).join("");
 
-      $("animList").querySelectorAll("input[data-anim]").forEach(cb => { cb.onchange = () => { const i = +cb.dataset.anim; ANIMATIONS[i].checked = cb.checked; $("animList").querySelector(`select[data-anim-sel="${i}"]`).disabled = !cb.checked; updateOptionsStatus(); }; });
+      $("animList").querySelectorAll("input[data-anim]").forEach(cb => { cb.onchange = () => { const i = +cb.dataset.anim; ANIMATIONS[i].checked = cb.checked; $("animList").querySelector(`select[data-anim-sel="${i}"]`).disabled = !cb.checked || !deviceConnected; updateOptionsStatus(); }; });
       $("animList").querySelectorAll("select[data-anim-sel]").forEach(s => { s.onchange = () => { ANIMATIONS[+s.dataset.animSel].value = s.value; updateOptionsStatus(); }; });
-      $("screenList").querySelectorAll("input[data-screen]").forEach(cb => { cb.onchange = () => { const i = +cb.dataset.screen; SCREEN_SETTINGS[i].checked = cb.checked; $("screenList").querySelector(`select[data-screen-sel="${i}"]`).disabled = !cb.checked; updateOptionsStatus(); }; });
+      $("screenList").querySelectorAll("input[data-screen]").forEach(cb => { cb.onchange = () => { const i = +cb.dataset.screen; SCREEN_SETTINGS[i].checked = cb.checked; $("screenList").querySelector(`select[data-screen-sel="${i}"]`).disabled = !cb.checked || !deviceConnected; updateOptionsStatus(); }; });
       $("screenList").querySelectorAll("select[data-screen-sel]").forEach(s => { s.onchange = () => { SCREEN_SETTINGS[+s.dataset.screenSel].value = s.value; updateOptionsStatus(); }; });
-      $("hiddenList").querySelectorAll("input[data-hidden]").forEach(cb => { cb.onchange = () => { const i = +cb.dataset.hidden; HIDDEN_SETTINGS[i].checked = cb.checked; $("hiddenList").querySelector(`select[data-hidden-sel="${i}"]`).disabled = !cb.checked; updateOptionsStatus(); }; });
+      $("hiddenList").querySelectorAll("input[data-hidden]").forEach(cb => { cb.onchange = () => { const i = +cb.dataset.hidden; HIDDEN_SETTINGS[i].checked = cb.checked; $("hiddenList").querySelector(`select[data-hidden-sel="${i}"]`).disabled = !cb.checked || !deviceConnected; updateOptionsStatus(); }; });
       $("hiddenList").querySelectorAll("select[data-hidden-sel]").forEach(s => { s.onchange = () => { HIDDEN_SETTINGS[+s.dataset.hiddenSel].value = s.value; updateOptionsStatus(); }; });
       $("maintList").querySelectorAll("input[data-maint]").forEach(cb => { cb.onchange = () => { MAINT_TASKS[+cb.dataset.maint].checked = cb.checked; updateOptionsStatus(); }; });
+      syncDisconnectedUi();
       updateOptionsStatus();
+    }
+    function applyDeviceOptionsSnapshot(raw) {
+      const kv = {};
+      for (const line of String(raw || "").split(/\r?\n/)) {
+        const trimmed = line.trim();
+        const eq = trimmed.indexOf("=");
+        if (eq <= 0) continue;
+        const k = trimmed.slice(0, eq).trim();
+        const v = trimmed.slice(eq + 1).trim();
+        kv[k] = (!v || v === "null") ? null : v;
+      }
+
+      // DNS privado (sin marcar checkbox)
+      if ("private_dns_mode" in kv || "private_dns_specifier" in kv) {
+        const mode = (kv.private_dns_mode || "").toLowerCase();
+        const spec = (kv.private_dns_specifier || "").toLowerCase();
+        if (mode === "hostname" && spec) {
+          const exact = DNS_OPTIONS.find(o => o.host && o.host.toLowerCase() === spec);
+          const nextMatch = /^([a-f0-9]{6})\.dns\.nextdns\.io$/.exec(spec);
+          if (exact) {
+            selectedDnsId = exact.id;
+            if (exact.id !== "nextdns" && $("inpNextDnsId")) $("inpNextDnsId").value = "";
+          } else if (nextMatch) {
+            selectedDnsId = "nextdns";
+            if ($("inpNextDnsId")) $("inpNextDnsId").value = nextMatch[1];
+          }
+        } else {
+          selectedDnsId = "keep";
+          if ($("inpNextDnsId")) $("inpNextDnsId").value = "";
+        }
+      }
+
+      // Animaciones (normaliza null/1 -> 1.0, 0.0 -> 0, ~0.5 -> 0.5)
+      for (const a of ANIMATIONS) {
+        const rk = `${a.ns}_${a.key}`;
+        if (!(rk in kv)) continue;
+        const rawVal = kv[rk];
+        if (rawVal === null) {
+          a.value = "1.0";
+        } else {
+          const n = Number(rawVal);
+          if (!Number.isFinite(n)) a.value = "1.0";
+          else if (n === 0) a.value = "0";
+          else if (Math.abs(n - 0.5) < 0.05) a.value = "0.5";
+          else if (Math.abs(n - 1) < 0.05) a.value = "1.0";
+        }
+      }
+
+      // Ajustes de pantalla y ocultos de clave única
+      const syncSingleSetting = item => {
+        const rk = `${item.ns}_${item.key}`;
+        if (!(rk in kv)) return;
+        const rawVal = kv[rk];
+        if (rawVal === null) {
+          item.value = item.factoryValue;
+          return;
+        }
+        if (item.options.some(o => o.v === rawVal)) {
+          item.value = rawVal;
+          return;
+        }
+        const n = Number(rawVal);
+        if (Number.isFinite(n)) {
+          if ((item.key === "peak_refresh_rate" || item.key === "min_refresh_rate") && n === 0) {
+            item.value = item.factoryValue;
+            return;
+          }
+          const numMatch = item.options.find(o => o.v !== "__DELETE__" && Number.isFinite(Number(o.v)) && Number(o.v) === n);
+          if (numMatch) { item.value = numMatch.v; return; }
+        }
+        if (item.id === "clean_bar" && rawVal.length > 0) {
+          item.value = item.tweakValue;
+        }
+      };
+      for (const s of SCREEN_SETTINGS) syncSingleSetting(s);
+      for (const h of HIDDEN_SETTINGS) {
+        if (h.id === "nav_home_btn") continue;
+        syncSingleSetting(h);
+      }
+
+      // Botón Inicio (pulsación larga)
+      const homeItem = HIDDEN_SETTINGS.find(h => h.id === "nav_home_btn");
+      if (homeItem && ("secure_assist_long_press_home_enabled" in kv || "system_long_press_home_key" in kv || "global_long_press_home_key" in kv)) {
+        const assistLp = kv.secure_assist_long_press_home_enabled;
+        const lpKey = (kv.system_long_press_home_key || kv.global_long_press_home_key || "").toLowerCase();
+        if (assistLp === "0" || lpKey === "none") homeItem.value = "none";
+        else if (assistLp === "1" || lpKey === "launch_google_search") homeItem.value = "assistant";
+        else homeItem.value = "factory";
+      }
+
+      // Mantener TODAS las casillas desmarcadas al sincronizar con el dispositivo
+      if ($("chkDns")) $("chkDns").checked = false;
+      ANIMATIONS.forEach(a => { a.checked = false; });
+      SCREEN_SETTINGS.forEach(s => { s.checked = false; });
+      HIDDEN_SETTINGS.forEach(h => { h.checked = false; });
+      MAINT_TASKS.forEach(m => { m.checked = false; });
+    }
+    async function syncOptionsFromDevice() {
+      if (!deviceConnected) return;
+      const cmds = [
+        'echo "private_dns_mode=$(settings get global private_dns_mode 2>/dev/null)"',
+        'echo "private_dns_specifier=$(settings get global private_dns_specifier 2>/dev/null)"',
+        ...ANIMATIONS.map(a => `echo "${a.ns}_${a.key}=$(settings get ${a.ns} ${a.key} 2>/dev/null)"`),
+        ...SCREEN_SETTINGS.map(s => `echo "${s.ns}_${s.key}=$(settings get ${s.ns} ${s.key} 2>/dev/null)"`),
+        ...HIDDEN_SETTINGS.filter(h => !h.multiKeys).map(h => `echo "${h.ns}_${h.key}=$(settings get ${h.ns} ${h.key} 2>/dev/null)"`),
+        'echo "secure_assist_long_press_home_enabled=$(settings get secure assist_long_press_home_enabled 2>/dev/null)"',
+        'echo "system_long_press_home_key=$(settings get system long_press_home_key 2>/dev/null)"',
+        'echo "global_long_press_home_key=$(settings get global long_press_home_key 2>/dev/null)"'
+      ];
+      try {
+        const out = await adb.shell(cmds.join("; "), 12000, true);
+        applyDeviceOptionsSnapshot(out);
+        renderOptionsLists();
+      } catch (e) {
+        psWarn("No se pudo leer la configuración actual de Opciones: " + e.message);
+      }
     }
     function updateOptionsStatus() {
       const n = buildOptionsPlan().length;
@@ -5159,7 +5307,9 @@
     }
     function openOptionsDialog() {
       renderOptionsLists();
+      syncDisconnectedUi();
       $("optionsDialog").showModal();
+      if (deviceConnected) syncOptionsFromDevice();
       if (DNS_OPTIONS.some(o => o.host && (o.ms === null || o.ms === "err"))) measureDnsLatencies();
     }
 
@@ -5349,6 +5499,7 @@
     function switchTab(tab) {
       activeTab = tab;
       document.querySelectorAll(".si-tab").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      syncDisconnectedUi();
       renderActiveView();
     }
     document.querySelectorAll(".si-tab").forEach(b => { b.onclick = () => switchTab(b.dataset.tab); });
@@ -5485,6 +5636,7 @@
     loadCachedOnlineThreats();
     renderOptionsLists();
     enforceAllCheckboxesUnselected();
+    syncDisconnectedUi();
     syncTabTopAccentUi();
     if ($("selTaskInterval")) $("selTaskInterval").value = String(refreshIntervalMs);
     updateDeviceHeaderTag();
