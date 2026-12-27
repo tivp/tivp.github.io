@@ -113,12 +113,16 @@
             padding: 80px 30px; 
         }
         
-        header { 
-            display: flex; align-items: center; justify-content: space-between; 
-            margin-bottom: 80px; 
-            min-height: 400px; 
-        } 
-        .header-content { max-width: 55%; }
+        header {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            gap: 24px;
+            margin-bottom: 48px;
+            min-height: 0;
+        }
+        .header-content { max-width: 680px; }
         
         .badge-btn { 
             display: inline-flex; align-items: center; gap: 6px;
@@ -137,8 +141,12 @@
 
         /* --- 3D TORO CON FLUJO DE AIRE --- */
         .scene-3d {
-            width: 340px; height: 340px;
-            display: flex; align-items: center; justify-content: center;
+            width: 100vw;
+            margin-left: calc(50% - 50vw);
+            height: 330px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
             cursor: grab;
             position: relative;
             touch-action: none;
@@ -417,15 +425,15 @@
         .error-msg { background: #FEF2F2; color: #EF4444; padding: 20px; border-radius: 12px; border: 1px solid #FECACA; }
 
         @media (max-width: 768px) {
-            header { 
-                flex-direction: column-reverse; 
-                text-align: center; 
-                gap: 50px; 
+            header {
+                flex-direction: column;
+                text-align: center;
+                gap: 18px;
                 min-height: 0;
-                padding-bottom: 40px;
+                padding-bottom: 12px;
             }
             .header-content { max-width: 100%; }
-            .scene-3d { width: 290px; height: 290px; margin-bottom: 30px; }
+            .scene-3d { height: 250px; margin-bottom: 12px; }
             .nitrome-title { font-size: 0.6rem; }
             .nitrome-footer { font-size: 0.5rem; }
             .nav-links { display: none; }
@@ -535,7 +543,7 @@
             URL.revokeObjectURL(url);
         }
 
-        // --- LÓGICA DEL TORO DE AIRE SOBRE PLANO DE MALLA 3D ---
+        // --- LÓGICA DEL TORO DE AIRE SOBRE MALLA CONTINUA DE LADO A LADO ---
         (function initAirTorusPlane() {
             const scene = document.getElementById('scene3d');
             const canvas = document.getElementById('torusCanvas');
@@ -544,16 +552,17 @@
             if (!ctx) return;
 
             const R = 0.92;
-            const PLANE_Y = 0.62;
-            const PLANE_HALF = 1.72;
-            const GRID_N = 18;
-            const FOV = 3.85;
-            const CAM_Z = 4.15;
+            const PLANE_Y = 0.08;
+            const PLANE_HALF_Z = 1.55;
+            const GRID_X = 56;
+            const GRID_Z = 13;
+            const FOV = 4.6;
+            const CAM_Z = 4.3;
             const TWO_PI = Math.PI * 2;
 
-            // Vista inclinada para apreciar a la vez el plano de malla deformado y el vórtice de aire encima
-            let rotX = 0.48;
-            let rotY = -0.35;
+            // Vista rasante horizontal para que la malla cruce de izquierda a derecha con la dona al centro
+            let rotX = 0.36;
+            let rotY = 0;
             let velX = 0;
             let velY = 0;
             let isDragging = false;
@@ -561,19 +570,21 @@
             let lastX = 0;
             let lastY = 0;
 
-            let width = 340;
-            let height = 340;
-            let scale = 120;
+            let width = window.innerWidth || 1200;
+            let height = 330;
+            let scale = 140;
+            let planeHalfX = 6.2;
 
             function resize() {
                 const rect = scene.getBoundingClientRect();
-                width = Math.max(140, Math.round(rect.width || 340));
-                height = Math.max(140, Math.round(rect.height || 340));
+                width = Math.max(240, Math.round(rect.width || window.innerWidth || 1200));
+                height = Math.max(180, Math.round(rect.height || 330));
                 const dpr = Math.min(window.devicePixelRatio || 1, 2);
                 canvas.width = Math.round(width * dpr);
                 canvas.height = Math.round(height * dpr);
                 ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-                scale = Math.min(width, height) * 0.315;
+                scale = Math.min(height * 0.42, width * 0.28);
+                planeHalfX = Math.max(2.8, Math.min(9.0, (width / Math.max(1, height)) * 2.15));
             }
             resize();
             window.addEventListener('resize', resize);
@@ -593,10 +604,10 @@
                 if (!isDragging || e.pointerId !== activePointerId) return;
                 const dx = e.clientX - lastX;
                 const dy = e.clientY - lastY;
-                rotY += dx * 0.008;
-                rotX = Math.max(-1.05, Math.min(1.22, rotX + dy * 0.008));
-                velY = dx * 0.008;
-                velX = dy * 0.008;
+                rotY += dx * 0.007;
+                rotX = Math.max(-0.55, Math.min(1.15, rotX + dy * 0.007));
+                velY = dx * 0.007;
+                velX = dy * 0.007;
                 lastX = e.clientX;
                 lastY = e.clientY;
             });
@@ -609,30 +620,30 @@
             scene.addEventListener('pointerup', endDrag);
             scene.addEventListener('pointercancel', endDrag);
 
-            // 96 estelas fluidas en 4 capas concéntricas: el toro existe SOLO como aire en movimiento
+            // 104 estelas fluidas en 4 capas concéntricas: dona hecha exclusivamente de aire dentro de la malla
             const streamlines = [];
-            const STREAM_COUNT = 96;
+            const STREAM_COUNT = 104;
             const STREAM_SEGMENTS = 15;
-            const layerRadii = [0.28, 0.345, 0.41, 0.47];
+            const layerRadii = [0.27, 0.34, 0.41, 0.48];
             for (let i = 0; i < STREAM_COUNT; i++) {
                 const layer = i % 4;
                 const seed = (i * 0.61803398875) % 1;
                 const seed2 = (i * 0.38196601125) % 1;
                 streamlines.push({
-                    u0: (i / STREAM_COUNT) * TWO_PI + seed2 * 0.18,
+                    u0: (i / STREAM_COUNT) * TWO_PI + seed2 * 0.16,
                     v0: seed * TWO_PI,
-                    speedV: 0.78 + (3 - layer) * 0.13 + (i % 5) * 0.04,
-                    speedU: 0.13 + (i % 4) * 0.025,
-                    len: 0.62 + (layer * 0.12) + (i % 3) * 0.16,
+                    speedV: 0.82 + (3 - layer) * 0.13 + (i % 5) * 0.04,
+                    speedU: 0.14 + (i % 4) * 0.028,
+                    len: 0.64 + (layer * 0.11) + (i % 3) * 0.16,
                     tubeR: layerRadii[layer],
                     turbPhase: i * 1.71,
-                    turbAmp: 0.014 + layer * 0.006,
-                    width: 0.75 + (3 - layer) * 0.24,
-                    alpha: 0.42 + (3 - layer) * 0.12
+                    turbAmp: 0.013 + layer * 0.005,
+                    width: 0.78 + (3 - layer) * 0.23,
+                    alpha: 0.44 + (3 - layer) * 0.12
                 });
             }
 
-            // 54 motas finas de aire (40 en el toro invisible + 14 brisas rasantes sobre el plano)
+            // 56 motas de aire (40 en la dona central + 16 corrientes rasantes de izquierda a derecha)
             const particles = [];
             for (let i = 0; i < 40; i++) {
                 const layer = i % 4;
@@ -640,19 +651,19 @@
                     kind: 'torus',
                     u0: (i * 2.399963) % TWO_PI,
                     v0: (i * 1.137) % TWO_PI,
-                    speedV: 0.85 + (3 - layer) * 0.15,
-                    speedU: 0.16 + (i % 3) * 0.035,
+                    speedV: 0.88 + (3 - layer) * 0.15,
+                    speedU: 0.17 + (i % 3) * 0.035,
                     tubeR: layerRadii[layer] + 0.015,
-                    radius: 0.85 + (3 - layer) * 0.26
+                    radius: 0.85 + (3 - layer) * 0.25
                 });
             }
-            for (let i = 0; i < 14; i++) {
+            for (let i = 0; i < 16; i++) {
                 particles.push({
-                    kind: 'plane',
-                    angle0: (i / 14) * TWO_PI,
-                    rho: 0.48 + (i % 4) * 0.29,
-                    speed: 0.28 + (i % 3) * 0.08,
-                    radius: 0.9 + (i % 2) * 0.35
+                    kind: 'band',
+                    t0: (i / 16),
+                    z: ((i % 7) / 6 - 0.5) * PLANE_HALF_Z * 1.72,
+                    speed: 0.065 + (i % 4) * 0.022,
+                    radius: 0.75 + (i % 2) * 0.35
                 });
             }
 
@@ -662,30 +673,35 @@
                 const z1 = -x * sinY + z * cosY;
                 const y2 = y * cosX - z1 * sinX;
                 const z2 = y * sinX + z1 * cosX;
-                const persp = FOV / (FOV + z2 + CAM_Z - 1.35);
+                const persp = FOV / (FOV + z2 + CAM_Z - 1.5);
                 return {
                     sx: width * 0.5 + x1 * scale * persp,
-                    sy: height * 0.48 + y2 * scale * persp,
+                    sy: height * 0.5 + y2 * scale * persp,
                     z: z2,
                     p: persp
                 };
             }
 
-            // Deformación física del plano de malla por la sola presencia del toro de aire
+            // Perturbación física dentro de la malla provocada por la dona de aire en el centro
             function samplePlane(x, z, time) {
                 const rho = Math.hypot(x, z);
                 const dr = rho - R;
-                const ring = Math.exp(-(dr * dr) / 0.16);
-                const core = Math.exp(-(rho * rho) / 0.14);
-                const wave = Math.sin(rho * 4.4 - time * 2.3) * Math.exp(-rho * rho * 0.45) * 0.032;
-                const dy = 0.18 * ring - 0.13 * core + wave;
-                const presence = Math.min(1, ring * 0.95 + core * 0.7);
-                const edgeFade = Math.max(0, Math.min(1, (PLANE_HALF * 1.12 - rho) / (PLANE_HALF * 0.52)));
-                return { y: PLANE_Y + dy, presence, edgeFade: edgeFade * edgeFade * (3 - 2 * edgeFade) };
+                const ring = Math.exp(-(dr * dr) / 0.17);
+                const core = Math.exp(-(rho * rho) / 0.15);
+                const wave = Math.sin(rho * 4.5 - time * 2.4) * Math.exp(-rho * 0.58) * 0.048;
+                const breeze = Math.sin(x * 1.15 - time * 1.45 + z * 0.85) * 0.014;
+                const dy = 0.34 * ring - 0.22 * core + wave + breeze;
+                const presence = Math.min(1, ring * 0.96 + core * 0.78 + Math.max(0, Math.abs(wave) * 4.2));
+                const zNorm = Math.abs(z) / PLANE_HALF_Z;
+                const zFade = Math.max(0, Math.min(1, (1.0 - zNorm) / 0.36));
+                const xNorm = Math.abs(x) / planeHalfX;
+                const xFade = Math.max(0, Math.min(1, (1.04 - xNorm) / 0.22));
+                const smoothZ = zFade * zFade * (3 - 2 * zFade);
+                const smoothX = xFade * xFade * (3 - 2 * xFade);
+                return { y: PLANE_Y + dy, presence, fade: smoothZ * smoothX };
             }
 
-            // Posición 3D de una partícula en el toro hecho únicamente de aire
-            // Flujo poloidal: sube por el centro, se abre arriba, envuelve el exterior y regresa por abajo
+            // Posición 3D de una partícula en la dona de aire anidada dentro del plano central
             function airTorusPoint(u, v, tubeR, turb) {
                 const cu = Math.cos(u), su = Math.sin(u);
                 const cv = Math.cos(v), sv = Math.sin(v);
@@ -693,7 +709,7 @@
                 const ring = R + rEff * cv;
                 return {
                     x: ring * cu,
-                    y: -rEff * sv - 0.08,
+                    y: -rEff * sv - 0.02,
                     z: ring * su
                 };
             }
@@ -707,12 +723,13 @@
                 time += dt;
 
                 if (!isDragging) {
-                    rotY += velY + 0.0026;
-                    rotX = Math.max(-1.05, Math.min(1.22, rotX + velX));
-                    velX *= 0.94;
-                    velY *= 0.94;
+                    rotY = (rotY + velY) * 0.985;
+                    rotX = Math.max(-0.55, Math.min(1.15, rotX + velX));
+                    velX *= 0.93;
+                    velY *= 0.93;
                     if (Math.abs(velX) < 0.0001) velX = 0;
                     if (Math.abs(velY) < 0.0001) velY = 0;
+                    if (Math.abs(rotY) < 0.0003) rotY = 0;
                 }
 
                 cosX = Math.cos(rotX); sinX = Math.sin(rotX);
@@ -722,45 +739,47 @@
 
                 const drawList = [];
 
-                // 1. Plano de malla 3D reactivo (muestra la presencia del toro por su presión y succión)
+                // 1. Malla continua de izquierda a derecha con su perturbación central
                 const planeGrid = [];
-                for (let ix = 0; ix <= GRID_N; ix++) {
-                    const tx = (ix / GRID_N) * 2 - 1;
-                    const x = tx * PLANE_HALF;
+                for (let ix = 0; ix <= GRID_X; ix++) {
+                    const tx = (ix / GRID_X) * 2 - 1;
+                    const x = tx * planeHalfX;
                     const row = [];
-                    for (let iz = 0; iz <= GRID_N; iz++) {
-                        const tz = (iz / GRID_N) * 2 - 1;
-                        const z = tz * PLANE_HALF;
+                    for (let iz = 0; iz <= GRID_Z; iz++) {
+                        const tz = (iz / GRID_Z) * 2 - 1;
+                        const z = tz * PLANE_HALF_Z;
                         const s = samplePlane(x, z, time);
                         const pp = project(x, s.y, z);
-                        row.push({ sx: pp.sx, sy: pp.sy, z: pp.z, p: pp.p, presence: s.presence, fade: s.edgeFade });
+                        row.push({ sx: pp.sx, sy: pp.sy, z: pp.z, p: pp.p, presence: s.presence, fade: s.fade });
                     }
                     planeGrid.push(row);
                 }
 
-                for (let ix = 0; ix <= GRID_N; ix++) {
-                    for (let iz = 0; iz < GRID_N; iz++) {
-                        const a = planeGrid[ix][iz];
-                        const b = planeGrid[ix][iz + 1];
-                        const fade = (a.fade + b.fade) * 0.5;
-                        if (fade < 0.025) continue;
-                        drawList.push({
-                            z: (a.z + b.z) * 0.5 + 0.06,
-                            type: 'seg',
-                            a, b,
-                            presence: (a.presence + b.presence) * 0.5,
-                            fade
-                        });
-                    }
-                }
-                for (let iz = 0; iz <= GRID_N; iz++) {
-                    for (let ix = 0; ix < GRID_N; ix++) {
+                // Líneas longitudinales (izquierda a derecha)
+                for (let iz = 0; iz <= GRID_Z; iz++) {
+                    for (let ix = 0; ix < GRID_X; ix++) {
                         const a = planeGrid[ix][iz];
                         const b = planeGrid[ix + 1][iz];
                         const fade = (a.fade + b.fade) * 0.5;
                         if (fade < 0.025) continue;
                         drawList.push({
-                            z: (a.z + b.z) * 0.5 + 0.06,
+                            z: (a.z + b.z) * 0.5,
+                            type: 'seg',
+                            a, b,
+                            presence: (a.presence + b.presence) * 0.5,
+                            fade
+                        });
+                    }
+                }
+                // Líneas transversales (profundidad)
+                for (let ix = 0; ix <= GRID_X; ix++) {
+                    for (let iz = 0; iz < GRID_Z; iz++) {
+                        const a = planeGrid[ix][iz];
+                        const b = planeGrid[ix][iz + 1];
+                        const fade = (a.fade + b.fade) * 0.5;
+                        if (fade < 0.025) continue;
+                        drawList.push({
+                            z: (a.z + b.z) * 0.5,
                             type: 'seg',
                             a, b,
                             presence: (a.presence + b.presence) * 0.5,
@@ -769,21 +788,17 @@
                     }
                 }
 
-                // Diminutos nodos sutiles en intersecciones activas del anillo sobre el plano
-                for (let ix = 0; ix <= GRID_N; ix++) {
-                    for (let iz = 0; iz <= GRID_N; iz++) {
+                // Nodos finos en las intersecciones perturbadas por la dona
+                for (let ix = 0; ix <= GRID_X; ix++) {
+                    for (let iz = 0; iz <= GRID_Z; iz++) {
                         const nd = planeGrid[ix][iz];
-                        if (nd.presence > 0.34 && nd.fade > 0.2) {
-                            drawList.push({
-                                z: nd.z + 0.05,
-                                type: 'node',
-                                nd
-                            });
+                        if (nd.presence > 0.36 && nd.fade > 0.18) {
+                            drawList.push({ z: nd.z - 0.005, type: 'node', nd });
                         }
                     }
                 }
 
-                // 2. Estelas fluidas que forman el toro hecho exclusivamente de aire
+                // 2. Dona de aire en el centro (intercalada por profundidad z con la malla)
                 for (let s = 0; s < streamlines.length; s++) {
                     const st = streamlines[s];
                     const headV = st.v0 + time * st.speedV;
@@ -809,7 +824,7 @@
                     });
                 }
 
-                // 3. Motas de aire (en el vórtice y rasando el plano)
+                // 3. Motas de aire (en la dona central y corriendo a lo largo de la malla)
                 for (let i = 0; i < particles.length; i++) {
                     const pt = particles[i];
                     if (pt.kind === 'torus') {
@@ -817,31 +832,17 @@
                         const u = pt.u0 + time * pt.speedU;
                         const rawP = airTorusPoint(u, v, pt.tubeR, Math.sin(time * 1.9 + i) * 0.018);
                         const pp = project(rawP.x, rawP.y, rawP.z);
-                        drawList.push({
-                            z: pp.z - 0.01,
-                            type: 'particle',
-                            pp,
-                            radius: pt.radius,
-                            isPlane: false
-                        });
+                        drawList.push({ z: pp.z - 0.01, type: 'particle', pp, radius: pt.radius, isBand: false });
                     } else {
-                        const ang = pt.angle0 + time * pt.speed;
-                        const x = Math.cos(ang) * pt.rho;
-                        const z = Math.sin(ang) * pt.rho;
-                        const s = samplePlane(x, z, time);
-                        const pp = project(x, s.y - 0.045, z);
-                        drawList.push({
-                            z: pp.z,
-                            type: 'particle',
-                            pp,
-                            radius: pt.radius,
-                            isPlane: true,
-                            fade: s.edgeFade
-                        });
+                        const t = (pt.t0 + time * pt.speed) % 1;
+                        const x = (t * 2 - 1) * planeHalfX;
+                        const s = samplePlane(x, pt.z, time);
+                        const pp = project(x, s.y - 0.04, pt.z);
+                        drawList.push({ z: pp.z - 0.01, type: 'particle', pp, radius: pt.radius, isBand: true, fade: s.fade, presence: s.presence });
                     }
                 }
 
-                // Ordenamiento pintor: de atrás (z mayor) hacia adelante (z menor)
+                // Ordenamiento pintor: oclusión 3D auténtica entre malla y dona de aire
                 drawList.sort((a, b) => b.z - a.z);
 
                 ctx.lineJoin = 'round';
@@ -854,25 +855,24 @@
                         const rr = Math.round(148 + (255 - 148) * t);
                         const gg = Math.round(163 + (85 - 163) * t);
                         const bb = Math.round(184 + (0 - 184) * t);
-                        const alpha = (0.14 + t * 0.42) * item.fade;
+                        const alpha = (0.15 + t * 0.44) * item.fade;
                         ctx.beginPath();
                         ctx.moveTo(item.a.sx, item.a.sy);
                         ctx.lineTo(item.b.sx, item.b.sy);
                         ctx.strokeStyle = `rgba(${rr}, ${gg}, ${bb}, ${alpha.toFixed(3)})`;
-                        ctx.lineWidth = 0.72 + t * 0.48;
+                        ctx.lineWidth = 0.68 + t * 0.56;
                         ctx.stroke();
                     } else if (item.type === 'node') {
                         const nd = item.nd;
-                        const a = (nd.presence - 0.25) * 0.58 * nd.fade;
+                        const a = (nd.presence - 0.28) * 0.6 * nd.fade;
                         ctx.beginPath();
-                        ctx.arc(nd.sx, nd.sy, (0.95 + nd.presence * 0.85) * nd.p * 0.85, 0, TWO_PI);
+                        ctx.arc(nd.sx, nd.sy, (0.9 + nd.presence * 0.85) * nd.p * 0.82, 0, TWO_PI);
                         ctx.fillStyle = `rgba(255, 85, 0, ${a.toFixed(3)})`;
                         ctx.fill();
                     } else if (item.type === 'stream') {
                         const pts = item.pts;
-                        // Diferenciación marcada entre corrientes frontales (nítidas) y traseras (etéreas)
                         const depthT = Math.max(0, Math.min(1, (1.55 - item.z) / 3.1));
-                        const depthGain = 0.2 + depthT * depthT * 0.95;
+                        const depthGain = 0.22 + depthT * depthT * 0.92;
                         for (let k = 1; k < pts.length; k++) {
                             const f = k / (pts.length - 1);
                             const env = Math.sin(f * Math.PI);
@@ -884,7 +884,7 @@
                             if (depthT > 0.55 && f > 0.58) {
                                 ctx.strokeStyle = `rgba(255, 130, 58, ${Math.min(0.95, a * 1.12).toFixed(3)})`;
                             } else if (depthT > 0.35) {
-                                ctx.strokeStyle = `rgba(255, 85, 0, ${Math.min(0.9, a).toFixed(3)})`;
+                                ctx.strokeStyle = `rgba(255, 85, 0, ${Math.min(0.92, a).toFixed(3)})`;
                             } else {
                                 ctx.strokeStyle = `rgba(255, 115, 45, ${Math.min(0.32, a).toFixed(3)})`;
                             }
@@ -893,15 +893,15 @@
                         }
                     } else if (item.type === 'particle') {
                         const depthT = Math.max(0.1, Math.min(1, (1.55 - item.z) / 3.1));
-                        const alphaBase = item.isPlane
-                            ? (0.16 + depthT * 0.34) * (item.fade || 1)
-                            : 0.14 + depthT * depthT * 0.62;
+                        const alphaBase = item.isBand
+                            ? (0.14 + (item.presence || 0) * 0.42) * (item.fade || 1)
+                            : 0.14 + depthT * depthT * 0.64;
                         const rDot = item.radius * item.pp.p * 0.68;
                         ctx.beginPath();
                         ctx.arc(item.pp.sx, item.pp.sy, Math.max(0.55, rDot), 0, TWO_PI);
-                        ctx.fillStyle = item.isPlane
-                            ? `rgba(255, 112, 38, ${alphaBase.toFixed(3)})`
-                            : `rgba(255, 108, 34, ${alphaBase.toFixed(3)})`;
+                        ctx.fillStyle = item.isBand
+                            ? `rgba(255, 108, 34, ${alphaBase.toFixed(3)})`
+                            : `rgba(255, 102, 28, ${alphaBase.toFixed(3)})`;
                         ctx.fill();
                     }
                 }
