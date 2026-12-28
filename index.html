@@ -469,7 +469,7 @@
         .pronto-stage {
             position: relative;
             width: 100%;
-            height: 290px;
+            height: 360px;
             cursor: grab;
             touch-action: none;
             user-select: none;
@@ -645,7 +645,7 @@
             header p { font-size: 1.05rem; }
             #juegos, #scripts, #donaciones, footer { padding-left: 18px; padding-right: 18px; }
             .scene-3d { position: relative; top: auto; bottom: auto; left: 0; transform: none; width: 100%; flex-shrink: 0; height: 400px; margin: -20px 0 -24px; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 12%, black 84%, transparent 100%); mask-image: linear-gradient(to bottom, transparent 0%, black 12%, black 84%, transparent 100%); }
-            .pronto-stage { height: 220px; }
+            .pronto-stage { height: 280px; }
             .nitrome-title { font-size: 0.6rem; }
             .nitrome-footer { font-size: 0.5rem; }
             .nav-links { display: none; }
@@ -2601,20 +2601,32 @@
             addArcRibbon(5.2, (base + xh) * 0.5, 0.46, (xh - base) * 0.5, 0.22, (xh - base) * 0.5 - stroke * 0.92, 0, Math.PI * 2, 34, true);
 
             // Centrar la palabra completa exactamente en (0, 0, 0)
-            let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+            let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
             for (let i = 0; i < pos.length; i += 3) {
                 if (pos[i] < minX) minX = pos[i];
                 if (pos[i] > maxX) maxX = pos[i];
                 if (pos[i + 1] < minY) minY = pos[i + 1];
                 if (pos[i + 1] > maxY) maxY = pos[i + 1];
+                if (pos[i + 2] < minZ) minZ = pos[i + 2];
+                if (pos[i + 2] > maxZ) maxZ = pos[i + 2];
             }
             const cx = (minX + maxX) * 0.5;
             const cy = (minY + maxY) * 0.5;
+            const cz = (minZ + maxZ) * 0.5;
             for (let i = 0; i < pos.length; i += 3) {
                 pos[i] -= cx;
                 pos[i + 1] -= cy;
+                pos[i + 2] -= cz;
             }
-            return { positions: new Float32Array(pos), normals: new Float32Array(nor) };
+            return {
+                positions: new Float32Array(pos),
+                normals: new Float32Array(nor),
+                bounds: {
+                    hx: (maxX - minX) * 0.5,
+                    hy: (maxY - minY) * 0.5,
+                    hz: (maxZ - minZ) * 0.5
+                }
+            };
         }
 
         (function initPronto3D() {
@@ -2774,6 +2786,16 @@
             gl.useProgram(prog);
 
             const geom = buildProntoGeometry();
+            const pad = 0.08;
+            const bhx = geom.bounds.hx + pad;
+            const bhy = geom.bounds.hy + pad;
+            const bhz = geom.bounds.hz + pad;
+            const corners = [
+                [-bhx, -bhy, -bhz], [bhx, -bhy, -bhz],
+                [-bhx,  bhy, -bhz], [bhx,  bhy, -bhz],
+                [-bhx, -bhy,  bhz], [bhx, -bhy,  bhz],
+                [-bhx,  bhy,  bhz], [bhx,  bhy,  bhz]
+            ];
             const vbo = gl.createBuffer();
             gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
             gl.bufferData(gl.ARRAY_BUFFER, geom.positions, gl.STATIC_DRAW);
@@ -2835,22 +2857,29 @@
                 ]);
             }
 
-            let w = 640, h = 290;
+            let w = 640, h = 360;
             function resize() {
                 const r = stage.getBoundingClientRect();
                 w = Math.max(200, Math.round(r.width || 640));
-                h = Math.max(160, Math.round(r.height || 290));
+                h = Math.max(160, Math.round(r.height || 360));
                 const dpr = Math.min(window.devicePixelRatio || 1, 2);
-                canvas.width = Math.round(w * dpr);
-                canvas.height = Math.round(h * dpr);
+                const nextW = Math.round(w * dpr);
+                const nextH = Math.round(h * dpr);
+                if (canvas.width !== nextW) canvas.width = nextW;
+                if (canvas.height !== nextH) canvas.height = nextH;
                 gl.viewport(0, 0, canvas.width, canvas.height);
             }
             resize();
             window.addEventListener('resize', resize);
+            if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize).observe(stage);
 
             gl.enable(gl.DEPTH_TEST);
             gl.clearColor(0, 0, 0, 0);
 
+            const fovy = 0.62;
+            const tanHalfY = Math.tan(fovy * 0.5);
+            const margin = 0.88;
+            let smoothCamZ = 4.8;
             let tStart = performance.now();
             function render(now) {
                 const t = (now - tStart) / 1000;
@@ -2866,10 +2895,23 @@
                 }
 
                 const aspect = w / Math.max(1, h);
-                const camZ = aspect < 1.8 ? Math.min(8.6, 5.2 + (1.8 - aspect) * 3.1) : 4.65;
-                const proj = persp(0.62, aspect, 0.2, 40);
-                const view = makeView(camZ);
                 const model = makeModel(rotX, rotY, Math.sin(t * 1.6) * 0.055);
+                let requiredCamZ = 4.65;
+                for (let i = 0; i < corners.length; i++) {
+                    const c = corners[i];
+                    const wx = model[0] * c[0] + model[4] * c[1] + model[8] * c[2] + model[12];
+                    const wy = model[1] * c[0] + model[5] * c[1] + model[9] * c[2] + model[13];
+                    const wz = model[2] * c[0] + model[6] * c[1] + model[10] * c[2] + model[14];
+                    const needY = wz + Math.abs(wy) / (margin * tanHalfY);
+                    const needX = wz + Math.abs(wx) / (margin * tanHalfY * aspect);
+                    if (needY > requiredCamZ) requiredCamZ = needY;
+                    if (needX > requiredCamZ) requiredCamZ = needX;
+                }
+                smoothCamZ += (requiredCamZ - smoothCamZ) * 0.16;
+                const camZ = Math.max(requiredCamZ, smoothCamZ);
+
+                const proj = persp(fovy, aspect, 0.2, 40);
+                const view = makeView(camZ);
                 const mvp = mul4(proj, mul4(view, model));
 
                 gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
