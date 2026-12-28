@@ -4802,12 +4802,18 @@
       sortState[tab] = { ...(defaults[tab] || { col: "ram", dir: "desc" }) };
       renderGrid();
     }
+    function resetColLayout(group) {
+      colConfig[group] = defaultColGroup(colDefsForGroup(group));
+      saveColConfig();
+      resetTabSort(activeTab);
+    }
     function openHeaderContextMenu(x, y, group, colDef) {
       showPopupMenu(x, y, [
         { label: "Ajustar columna al contenido", action: () => sizeColToFit(group, colDef.id) },
         { label: "Ajustar todas las columnas", action: () => sizeAllColsToFit(group) },
         { label: "Ocultar columna", disabled: !!colDef.pinned, action: () => hideCol(group, colDef.id) },
         { label: "Restablecer orden", action: () => resetTabSort(activeTab) },
+        { label: "Restablecer ajuste", action: () => resetColLayout(group) },
         "---",
         { label: "Elegir columnas…", action: () => openChooseColumnsDialog(group) }
       ]);
