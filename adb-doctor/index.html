@@ -819,7 +819,7 @@
     #busyTitle { font-size: 13px; color: #ffffff; margin-bottom: 3px; }
     #busyDetail { font-size: 11.5px; color: #b5b5b5; line-height: 1.35; word-break: break-word; }
 
-    /* Overlay fade de compatibilidad Android / iPhone + vista dev (Ctrl+N / Alt+N) */
+    /* Overlay fade de compatibilidad Android / iPhone + vista dev (Ctrl+M) */
     #platformGateOverlay {
       position: fixed;
       inset: 0;
@@ -1728,7 +1728,7 @@
       <div class="kv-grid" style="margin-bottom:0;">
         <span class="kv-k">Ctrl+K</span><span class="kv-v">Enfocar buscador</span>
         <span class="kv-k">Ctrl+I</span><span class="kv-v">Información del sistema</span>
-        <span class="kv-k">Ctrl+N / Alt+N</span><span class="kv-v">Vista dev: Android / iPhone / Original</span>
+        <span class="kv-k">Ctrl+M</span><span class="kv-v">Vista dev: Android / iPhone / Original</span>
         <span class="kv-k">F5</span><span class="kv-v">Actualizar</span>
         <span class="kv-k">F6</span><span class="kv-v">Actualizar automáticamente</span>
         <span class="kv-k">Enter / Doble clic</span><span class="kv-v">Propiedades (8 motores VT)</span>
@@ -1854,7 +1854,7 @@
       </div>
       <div class="pg-devbar hidden" id="pgDevBar">
         <span id="pgDevLabel">Modo dev</span>
-        <button type="button" class="win-btn sm" id="btnPgNextMode">Siguiente (Alt+N / Ctrl+N)</button>
+        <button type="button" class="win-btn sm" id="btnPgNextMode">Siguiente (Ctrl+M)</button>
       </div>
     </div>
   </div>
@@ -6049,8 +6049,8 @@
         $("pgDevBar").classList.toggle("hidden", !platformPreviewIsDev);
         if (platformPreviewIsDev && $("pgDevLabel")) {
           $("pgDevLabel").textContent = platformPreviewMode === "android"
-            ? "Vista dev: Android (1/2) — pulsa Alt+N o Ctrl+N"
-            : "Vista dev: iPhone / iOS (2/2) — pulsa Alt+N o Ctrl+N";
+            ? "Vista dev: Android (1/2) — pulsa Ctrl+M"
+            : "Vista dev: iPhone / iOS (2/2) — pulsa Ctrl+M";
         }
       }
       ov.classList.add("open");
@@ -6073,7 +6073,7 @@
     document.addEventListener("keydown", e => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("searchInput").focus(); $("searchInput").select(); }
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "i") { e.preventDefault(); openSysInfoDialog(); }
-      else if ((((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) || (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey)) && e.key.toLowerCase() === "n") {
+      else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "m") {
         e.preventDefault();
         cyclePlatformPreviewMode();
       }
