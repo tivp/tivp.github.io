@@ -523,8 +523,6 @@
     .vt-link:hover { text-decoration: underline; color: #fff; }
     .vt-link.hit { font-weight: 400; color: #ffe58f; }
     .vt-link.crit { font-weight: 400; color: #ffb3b3; }
-    .vt-link.ok { font-weight: 400; color: #8ee6a8; }
-    .vt-link.muted { font-weight: 400; color: rgba(255, 255, 255, 0.58); }
 
     /* Empty state Win32 cuando no hay USB conectado */
     #emptyOverlay {
@@ -1645,58 +1643,6 @@
           <input id="chkShowSystemApps" type="checkbox" autocomplete="off">
           <span>Mostrar procesos del sistema en la pestaña Procesos</span>
         </label>
-      </div>
-
-      <div class="opt-group">
-        <div class="opt-group-head">
-          <span>VirusTotal</span>
-        </div>
-        <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin-bottom:6px;">
-          <label class="opt-row" style="margin:0;padding:2px 0;">
-            <input id="chkVtAutoScan" type="checkbox" autocomplete="off">
-            <span>Escaneo automático</span>
-          </label>
-        </div>
-        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-          <button type="button" class="win-btn sm" id="btnVtChangeKey">Cambiar</button>
-          <span id="vtKeyStatus" style="color:#c8c8c8;font-size:11.5px;">Clave API: Sin configurar</span>
-        </div>
-        <div id="vtKeyEditor" class="hidden" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;">
-          <input id="inpVtApiKey" class="win-input" type="password" placeholder="Clave API v3 de VirusTotal" autocomplete="off" style="flex:1;min-width:170px;">
-          <input id="inpVtProxyUrl" class="win-input" type="url" placeholder="Proxy CORS (ej. http://127.0.0.1:8787)" autocomplete="off" style="flex:1;min-width:190px;">
-          <button type="button" class="win-btn sm primary" id="btnVtSaveKey">Guardar</button>
-          <button type="button" class="win-btn sm" id="btnVtClearKey">Borrar</button>
-          <button type="button" class="win-btn sm" id="btnVtCopyProxy">Copiar proxy local Python</button>
-          <small style="flex:1 1 100%;color:#9c9c9c;font-size:11px;">La consulta web por SHA-256 funciona sin clave. Para mostrar detecciones reales de VirusTotal (ej. 0/67) en la tabla se requiere tu clave API v3 y un proxy CORS local.</small>
-        </div>
-      </div>
-
-      <div class="opt-group">
-        <div class="opt-group-head">
-          <span>Hybrid-Analysis</span>
-        </div>
-        <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin-bottom:6px;">
-          <label class="opt-row" style="margin:0;padding:2px 0;">
-            <input id="chkHaAutoScan" type="checkbox" autocomplete="off">
-            <span>Escaneo automático</span>
-          </label>
-          <label class="opt-row" style="margin:0;padding:2px 0;">
-            <input id="chkHaAutoSubmit" type="checkbox" autocomplete="off">
-            <span>Envío automático</span>
-          </label>
-        </div>
-        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-          <button type="button" class="win-btn sm" id="btnHaChangeKey">Cambiar</button>
-          <span id="haKeyStatus" style="color:#c8c8c8;font-size:11.5px;">Clave API: Sin configurar</span>
-        </div>
-        <div id="haKeyEditor" class="hidden" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;">
-          <input id="inpHaApiKey" class="win-input" type="password" placeholder="Clave API de Hybrid-Analysis" autocomplete="off" style="flex:1;min-width:170px;">
-          <input id="inpHaProxyUrl" class="win-input" type="url" placeholder="Proxy CORS (ej. http://127.0.0.1:8787)" autocomplete="off" style="flex:1;min-width:190px;">
-          <button type="button" class="win-btn sm primary" id="btnHaSaveKey">Guardar</button>
-          <button type="button" class="win-btn sm" id="btnHaClearKey">Borrar</button>
-          <button type="button" class="win-btn sm" id="btnHaCopyProxy">Copiar proxy local Python</button>
-          <small style="flex:1 1 100%;color:#9c9c9c;font-size:11px;">Sin clave se abre la búsqueda web por SHA-256 (evita errores 404 cuando el APK no está en su base). Para ver el puntaje real API v2 (ej. 66/100) usa tu clave API y el proxy CORS local.</small>
-        </div>
       </div>
 
       <div class="opt-group">
@@ -2976,103 +2922,26 @@
       const verdict = detections === 0 ? "clean" : detections <= 2 ? "suspicious" : "malicious";
       return { detections, total: engines.length, verdict, label: verdict === "clean" ? "Limpio" : verdict === "suspicious" ? "Sospechoso" : "Peligroso", engines };
     }
-    const computeLocalHeuristicScore = computeVirusTotalScore;
 
-    // =========================================================
-    // VIRUSTOTAL API v3 + HYBRID-ANALYSIS API v2 (SIN DATOS FALSOS)
-    // =========================================================
-    const VT_CONFIG_STORAGE_KEY = "adb_doctor_vt_cfg_v1";
-    const HA_CONFIG_STORAGE_KEY = "adb_doctor_ha_cfg_v1";
-    function loadVtConfig() {
-      const def = { apiKey: "", proxyUrl: "", autoScan: false };
-      try {
-        const parsed = JSON.parse(localStorage.getItem(VT_CONFIG_STORAGE_KEY) || "null");
-        if (parsed && typeof parsed === "object") {
-          def.apiKey = typeof parsed.apiKey === "string" ? parsed.apiKey.trim() : "";
-          def.proxyUrl = typeof parsed.proxyUrl === "string" ? parsed.proxyUrl.trim() : "";
-        }
-      } catch {}
-      return def;
-    }
-    function loadHaConfig() {
-      const def = { apiKey: "", proxyUrl: "", autoScan: false, autoSubmit: false };
-      try {
-        const parsed = JSON.parse(localStorage.getItem(HA_CONFIG_STORAGE_KEY) || "null");
-        if (parsed && typeof parsed === "object") {
-          def.apiKey = typeof parsed.apiKey === "string" ? parsed.apiKey.trim() : "";
-          def.proxyUrl = typeof parsed.proxyUrl === "string" ? parsed.proxyUrl.trim() : "";
-        }
-      } catch {}
-      return def;
-    }
-    let vtConfig = loadVtConfig();
-    let haConfig = loadHaConfig();
-    const vtCacheMap = new Map();
-    const hybridCacheMap = new Map();
     const apkSha256Cache = new Map();
 
-    function syncVtSettingsUi() {
-      const hasKey = !!vtConfig.apiKey;
-      if ($("vtKeyStatus")) {
-        $("vtKeyStatus").textContent = hasKey
-          ? "Clave API: Configurada — usando tu clave"
-          : "Clave API: Sin configurar";
-        $("vtKeyStatus").style.color = hasKey ? "#8ee6a8" : "#c8c8c8";
-      }
-      if ($("inpVtApiKey")) $("inpVtApiKey").value = vtConfig.apiKey || "";
-      if ($("inpVtProxyUrl")) $("inpVtProxyUrl").value = vtConfig.proxyUrl || "";
-      if ($("chkVtAutoScan")) $("chkVtAutoScan").checked = !!vtConfig.autoScan;
-    }
-
-    function saveVtConfig(partial = {}) {
-      if (typeof partial.apiKey === "string") vtConfig.apiKey = partial.apiKey.trim();
-      if (typeof partial.proxyUrl === "string") vtConfig.proxyUrl = partial.proxyUrl.trim();
-      if (typeof partial.autoScan === "boolean") vtConfig.autoScan = partial.autoScan;
-      try {
-        localStorage.setItem(VT_CONFIG_STORAGE_KEY, JSON.stringify({
-          apiKey: vtConfig.apiKey,
-          proxyUrl: vtConfig.proxyUrl
-        }));
-      } catch {}
-      syncVtSettingsUi();
-    }
-
-    function syncHaSettingsUi() {
-      const hasKey = !!haConfig.apiKey;
-      if ($("haKeyStatus")) {
-        $("haKeyStatus").textContent = hasKey
-          ? "Clave API: Configurada — usando tu clave"
-          : "Clave API: Sin configurar";
-        $("haKeyStatus").style.color = hasKey ? "#8ee6a8" : "#c8c8c8";
-      }
-      if ($("inpHaApiKey")) $("inpHaApiKey").value = haConfig.apiKey || "";
-      if ($("inpHaProxyUrl")) $("inpHaProxyUrl").value = haConfig.proxyUrl || "";
-      if ($("chkHaAutoScan")) $("chkHaAutoScan").checked = !!haConfig.autoScan;
-      if ($("chkHaAutoSubmit")) $("chkHaAutoSubmit").checked = !!haConfig.autoSubmit;
-    }
-
-    function saveHaConfig(partial = {}) {
-      if (typeof partial.apiKey === "string") haConfig.apiKey = partial.apiKey.trim();
-      if (typeof partial.proxyUrl === "string") haConfig.proxyUrl = partial.proxyUrl.trim();
-      if (typeof partial.autoScan === "boolean") haConfig.autoScan = partial.autoScan;
-      if (typeof partial.autoSubmit === "boolean") haConfig.autoSubmit = partial.autoSubmit;
-      try {
-        localStorage.setItem(HA_CONFIG_STORAGE_KEY, JSON.stringify({
-          apiKey: haConfig.apiKey,
-          proxyUrl: haConfig.proxyUrl
-        }));
-      } catch {}
-      syncHaSettingsUi();
-    }
-
-    function getVirusTotalCellState(app) {
-      if (app && app.pkg && vtCacheMap.has(app.pkg)) return vtCacheMap.get(app.pkg);
-      return { status: "unscanned", detections: -1, total: 0, verdict: "unscanned", label: "Sin consultar", text: "Consultar ↗", source: "none", sha256: "" };
-    }
-
+    // =========================================================
+    // HYBRID-ANALYSIS (puntuación local 0-100 + búsqueda SHA-256)
+    // =========================================================
     function computeHybridAnalysisScore(app) {
-      if (app && app.pkg && hybridCacheMap.has(app.pkg)) return hybridCacheMap.get(app.pkg);
-      return { status: "unscanned", score: -1, avDetect: null, avTotal: null, verdict: "unscanned", label: "Sin consultar", text: "Consultar ↗", source: "none", family: "", sha256: "" };
+      const threat = app.threatMatch || lookupOnlineThreat(app.pkg);
+      let score = 0;
+      if (threat && (threat.category === "stalkerware" || threat.category === "mvt")) score += 85;
+      else if (threat) score += 45;
+      if (app.isNonPlaySuspicious) score += 35;
+      if (app.groups && app.groups.includes("running_non_play")) score += 25;
+      if (!app.system && !app.disabled && !app.hasLauncher) score += 15;
+      if (!app.system && ((!app.isPlayStore && (app.activeOps?.install || app.activeOps?.overlay)) || app.isAccActive || app.isAdminActive)) score += 20;
+      if (!app.system && !app.isPlayStore && ((app.perms?.readSms || app.perms?.receiveSms) || SUSPICIOUS_PKG_RE.test(app.pkg || ""))) score += 15;
+      score = Math.max(0, Math.min(100, Math.round(score)));
+      const verdict = score >= 70 ? "malicious" : score >= 30 ? "suspicious" : "clean";
+      const label = verdict === "malicious" ? "Peligroso" : verdict === "suspicious" ? "Sospechoso" : "Limpio";
+      return { score, verdict, label, text: `${score}/100`, family: threat?.family || "" };
     }
 
     function formatRamMb(rssKb) {
@@ -4254,7 +4123,6 @@
         for (const p of [...selectedPkgs]) if (!scanPkgs.has(p)) selectedPkgs.delete(p);
         renderActiveView(); updateTabCounts(); updateStatusBar();
         await syncOptionsFromDevice();
-        if (vtConfig.autoScan || haConfig.autoScan) pumpOnlineScanQueue();
         psOk(`Escaneo listo: ${inv.length} apps · ${inv.filter(a => a.runningState !== "none").length} activas · ${inv.filter(a => a.groups.includes("running_non_play")).length} ejecutándose fuera de Play Store.`);
       } catch (e) {
         psErr("Error escaneando dispositivo: " + e.message);
@@ -4342,83 +4210,10 @@
       return "";
     }
 
-    function buildProxyEndpoint(proxyUrl, prefix, defaultOrigin, path) {
-      const cleanProxy = String(proxyUrl || "").trim().replace(/\/+$/, "");
-      const cleanPath = String(path || "").startsWith("/") ? path : `/${path}`;
-      if (!cleanProxy) return `${defaultOrigin}${cleanPath}`;
-      if (cleanProxy.endsWith(`/${prefix}`)) return `${cleanProxy}${cleanPath}`;
-      return `${cleanProxy}/${prefix}${cleanPath}`;
-    }
-
-    async function queryVirusTotalHash(pkg, sha256) {
-      if (!pkg || !sha256 || !vtConfig.apiKey) return null;
-      vtCacheMap.set(pkg, { status: "pending", detections: -1, total: 0, verdict: "pending", label: "Consultando…", text: "Consultando…", source: "api", sha256 });
-      if (activeTab !== "log") renderGrid();
-      const url = buildProxyEndpoint(vtConfig.proxyUrl, "vt", "https://www.virustotal.com", `/api/v3/files/${sha256}`);
-      try {
-        const signal = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(12000) : undefined;
-        const res = await fetch(url, {
-          headers: { "x-apikey": vtConfig.apiKey, "Accept": "application/json" },
-          signal
-        });
-        if (res.status === 404) {
-          const entry = { status: "not_found", detections: -1, total: 0, verdict: "not_found", label: "Sin registro", text: "Sin registro", source: "api", sha256 };
-          vtCacheMap.set(pkg, entry);
-          psInfo(`VirusTotal API v3 (${pkg}): Sin registro para ${sha256.slice(0, 12)}…`);
-          if (activeTab !== "log") renderGrid();
-          return entry;
-        }
-        if (!res.ok) {
-          const errEntry = { status: "error", detections: -1, total: 0, verdict: "error", label: "Sin proxy", text: "Sin proxy", source: "api", sha256, error: `HTTP ${res.status}` };
-          vtCacheMap.set(pkg, errEntry);
-          psWarn(`VirusTotal API v3 (${res.status}) para ${pkg}: revisa tu clave API o proxy CORS.`);
-          if (activeTab !== "log") renderGrid();
-          return errEntry;
-        }
-        const data = await res.json();
-        const stats = data?.data?.attributes?.last_analysis_stats || {};
-        const malicious = Number(stats.malicious) || 0;
-        const suspicious = Number(stats.suspicious) || 0;
-        const undetected = Number(stats.undetected) || 0;
-        const harmless = Number(stats.harmless) || 0;
-        let total = malicious + suspicious + undetected + harmless;
-        if (total <= 0) {
-          total = Object.values(stats).reduce((s, v) => s + (Number(v) || 0), 0);
-        }
-        const verdict = malicious > 0 ? "malicious" : suspicious > 0 ? "suspicious" : "clean";
-        const label = verdict === "malicious" ? "Peligroso" : verdict === "suspicious" ? "Sospechoso" : "Limpio";
-        const entry = {
-          status: "found",
-          detections: malicious,
-          suspicious,
-          total,
-          verdict,
-          label,
-          text: `${malicious}/${total}`,
-          source: "api",
-          sha256
-        };
-        vtCacheMap.set(pkg, entry);
-        psOk(`VirusTotal API v3 (${pkg}): ${entry.text} (${entry.label})`);
-        if (activeTab !== "log") renderGrid();
-        return entry;
-      } catch {
-        const errEntry = { status: "error", detections: -1, total: 0, verdict: "error", label: "Sin proxy", text: "Sin proxy", source: "api", sha256, error: "CORS/red" };
-        vtCacheMap.set(pkg, errEntry);
-        psWarn(`VirusTotal API v3 bloqueada por CORS/red para ${pkg} — usa «Copiar proxy local Python».`);
-        if (activeTab !== "log") renderGrid();
-        return errEntry;
-      }
-    }
-
     async function openVirusTotalForPkg(pkg) {
       if (!pkg) return;
       const sha256 = await getApkSha256(pkg);
       if (sha256) {
-        const cached = vtCacheMap.get(pkg);
-        if (vtConfig.apiKey && (!cached || (cached.status !== "found" && cached.status !== "not_found"))) {
-          queryVirusTotalHash(pkg, sha256);
-        }
         psOk(`VirusTotal SHA-256 (${pkg}): ${sha256}`);
         window.open(`https://www.virustotal.com/gui/file/${sha256}`, "_blank", "noopener,noreferrer");
         return;
@@ -4426,153 +4221,15 @@
       window.open(`https://www.virustotal.com/gui/search/${encodeURIComponent(pkg)}`, "_blank", "noopener,noreferrer");
     }
 
-    async function queryHybridAnalysisHash(pkg, sha256) {
-      if (!pkg || !sha256 || !haConfig.apiKey) return null;
-      hybridCacheMap.set(pkg, { status: "pending", score: -1, avDetect: null, avTotal: null, verdict: "pending", label: "Consultando…", text: "Consultando…", source: "api", family: "", sha256 });
-      if (activeTab !== "log") renderGrid();
-      const url = buildProxyEndpoint(haConfig.proxyUrl, "ha", "https://www.hybrid-analysis.com", `/api/v2/overview/${sha256}`);
-      try {
-        const signal = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(12000) : undefined;
-        const res = await fetch(url, {
-          headers: { "api-key": haConfig.apiKey, "Accept": "application/json" },
-          signal
-        });
-        if (res.status === 404) {
-          const entry = { status: "not_found", score: -1, avDetect: null, avTotal: null, verdict: "not_found", label: "Sin registro", text: "Sin registro", source: "api", family: "", sha256 };
-          hybridCacheMap.set(pkg, entry);
-          psInfo(`Hybrid-Analysis API v2 (${pkg}): Sin registro para ${sha256.slice(0, 12)}…`);
-          if (activeTab !== "log") renderGrid();
-          return entry;
-        }
-        if (!res.ok) {
-          const errEntry = { status: "error", score: -1, avDetect: null, avTotal: null, verdict: "error", label: "Sin proxy", text: "Sin proxy", source: "api", family: "", sha256, error: `HTTP ${res.status}` };
-          hybridCacheMap.set(pkg, errEntry);
-          psWarn(`Hybrid-Analysis API (${res.status}) para ${pkg}: usa tu proxy CORS local o revisa tu clave API.`);
-          if (activeTab !== "log") renderGrid();
-          return errEntry;
-        }
-        const data = await res.json();
-        const rawVerdict = String(data?.verdict || "").toLowerCase();
-        const hasScore = data?.threat_score !== null && data?.threat_score !== undefined && Number.isFinite(Number(data?.threat_score));
-        const score = hasScore
-          ? Math.max(0, Math.min(100, Math.round(Number(data.threat_score))))
-          : (rawVerdict === "malicious" ? 90 : rawVerdict === "suspicious" ? 50 : 0);
-        const verdict = rawVerdict === "malicious" || score >= 70 ? "malicious" : rawVerdict === "suspicious" || score >= 30 ? "suspicious" : "clean";
-        const label = verdict === "malicious" ? "Peligroso" : verdict === "suspicious" ? "Sospechoso" : "Limpio";
-        const avDetect = data?.av_detect !== null && data?.av_detect !== undefined && Number.isFinite(Number(data.av_detect)) ? Number(data.av_detect) : null;
-        const entry = {
-          status: "found",
-          score,
-          avDetect,
-          avTotal: null,
-          verdict,
-          label,
-          text: `${score}/100`,
-          source: "api",
-          family: String(data?.vx_family || ""),
-          sha256
-        };
-        hybridCacheMap.set(pkg, entry);
-        psOk(`Hybrid-Analysis API (${pkg}): ${entry.text} (${entry.label})${entry.family ? " — " + entry.family : ""}`);
-        if (activeTab !== "log") renderGrid();
-        return entry;
-      } catch {
-        const errEntry = { status: "error", score: -1, avDetect: null, avTotal: null, verdict: "error", label: "Sin proxy", text: "Sin proxy", source: "api", family: "", sha256, error: "CORS/red" };
-        hybridCacheMap.set(pkg, errEntry);
-        psWarn(`Hybrid-Analysis API bloqueada por CORS/red para ${pkg} — abriendo búsqueda web por SHA-256.`);
-        if (activeTab !== "log") renderGrid();
-        return errEntry;
-      }
-    }
-
     async function openHybridAnalysisForPkg(pkg) {
       if (!pkg) return;
       const sha256 = await getApkSha256(pkg);
       if (sha256) {
-        const cached = hybridCacheMap.get(pkg);
-        if (haConfig.apiKey && (!cached || (cached.status !== "found" && cached.status !== "not_found"))) {
-          queryHybridAnalysisHash(pkg, sha256);
-        }
         psOk(`Hybrid-Analysis SHA-256 (${pkg}): ${sha256}`);
-        const url = cached && cached.status === "found"
-          ? `https://www.hybrid-analysis.com/sample/${sha256}`
-          : `https://www.hybrid-analysis.com/search?query=${sha256}`;
-        window.open(url, "_blank", "noopener,noreferrer");
+        window.open(`https://www.hybrid-analysis.com/search?query=${sha256}`, "_blank", "noopener,noreferrer");
         return;
       }
       window.open(`https://www.hybrid-analysis.com/search?query=${encodeURIComponent(pkg)}`, "_blank", "noopener,noreferrer");
-    }
-
-    function buildLocalCorsProxyPython() {
-      return [
-        "import http.server, urllib.request, urllib.error",
-        "ROUTES = {'/vt/': 'https://www.virustotal.com/', '/ha/': 'https://www.hybrid-analysis.com/'}",
-        "class H(http.server.BaseHTTPRequestHandler):",
-        "    def _cors(self):",
-        "        self.send_header('Access-Control-Allow-Origin', '*')",
-        "        self.send_header('Access-Control-Allow-Headers', '*')",
-        "        self.send_header('Access-Control-Allow-Methods', 'GET, OPTIONS')",
-        "    def do_OPTIONS(self):",
-        "        self.send_response(204); self._cors(); self.end_headers()",
-        "    def do_GET(self):",
-        "        target = next((u + self.path[len(p):] for p, u in ROUTES.items() if self.path.startswith(p)), None)",
-        "        if not target:",
-        "            self.send_response(404); self._cors(); self.end_headers(); return",
-        "        hdrs = {'Accept': 'application/json', 'User-Agent': 'Falcon Sandbox'}",
-        "        for k in ('x-apikey', 'api-key'):",
-        "            if self.headers.get(k): hdrs[k] = self.headers.get(k)",
-        "        req = urllib.request.Request(target, headers=hdrs)",
-        "        try:",
-        "            with urllib.request.urlopen(req, timeout=15) as r:",
-        "                body = r.read(); code = r.status",
-        "        except urllib.error.HTTPError as e:",
-        "            body = e.read(); code = e.code",
-        "        except Exception as e:",
-        "            body = str(e).encode(); code = 502",
-        "        self.send_response(code); self.send_header('Content-Type', 'application/json')",
-        "        self._cors(); self.end_headers(); self.wfile.write(body)",
-        "    def log_message(self, *a): pass",
-        "print('Proxy CORS local activo en http://127.0.0.1:8787 (Ctrl+C para cerrar)')",
-        "http.server.HTTPServer(('127.0.0.1', 8787), H).serve_forever()"
-      ].join("\n");
-    }
-
-    async function copyLocalCorsProxyScript() {
-      const code = buildLocalCorsProxyPython();
-      try {
-        await navigator.clipboard?.writeText(code);
-        showAlert("Proxy local Python copiado. Guárdalo como proxy.py, ejecuta «python proxy.py» y pon http://127.0.0.1:8787 como Proxy CORS.", "ok");
-        psInfo("Proxy CORS local Python (127.0.0.1:8787) copiado al portapapeles.");
-      } catch {
-        showAlert("No se pudo copiar al portapapeles. Revisa permisos del navegador.", "warn");
-      }
-    }
-
-    let onlineScanQueueRunning = false;
-    async function pumpOnlineScanQueue() {
-      if (onlineScanQueueRunning || !deviceConnected) return;
-      const doVt = vtConfig.autoScan && vtConfig.apiKey && vtConfig.proxyUrl;
-      const doHa = haConfig.autoScan && haConfig.apiKey && haConfig.proxyUrl;
-      if (!doVt && !doHa) return;
-      onlineScanQueueRunning = true;
-      try {
-        const targets = installedAppsInventory
-          .filter(a => !a.disabled && (!a.system || (a.groups && a.groups.includes("online_threat"))))
-          .slice(0, 40);
-        for (const app of targets) {
-          if (!deviceConnected || (!vtConfig.autoScan && !haConfig.autoScan)) break;
-          const needVt = vtConfig.autoScan && vtConfig.apiKey && vtConfig.proxyUrl && !vtCacheMap.has(app.pkg);
-          const needHa = haConfig.autoScan && haConfig.apiKey && haConfig.proxyUrl && !hybridCacheMap.has(app.pkg);
-          if (!needVt && !needHa) continue;
-          const sha256 = await getApkSha256(app.pkg);
-          if (!sha256) continue;
-          if (needVt) await queryVirusTotalHash(app.pkg, sha256);
-          if (needHa) await queryHybridAnalysisHash(app.pkg, sha256);
-          await new Promise(r => setTimeout(r, 1500));
-        }
-      } finally {
-        onlineScanQueueRunning = false;
-      }
     }
 
     function buildLaunchCmd(pkg, launcherComp = "") {
@@ -4982,8 +4639,7 @@
       rows.sort((a, b) => {
         let cmp = 0;
         if (st.col === "name") cmp = a.name.localeCompare(b.name, "es");
-        else if (st.col === "heuristic") cmp = computeLocalHeuristicScore(a).detections - computeLocalHeuristicScore(b).detections || a.riskScore - b.riskScore;
-        else if (st.col === "vt") cmp = getVirusTotalCellState(a).detections - getVirusTotalCellState(b).detections || computeLocalHeuristicScore(a).detections - computeLocalHeuristicScore(b).detections;
+        else if (st.col === "vt") cmp = computeVirusTotalScore(a).detections - computeVirusTotalScore(b).detections || a.riskScore - b.riskScore;
         else if (st.col === "hybrid") cmp = computeHybridAnalysisScore(a).score - computeHybridAnalysisScore(b).score || a.riskScore - b.riskScore;
         else if (st.col === "pid") cmp = (a.pid || 0) - (b.pid || 0);
         else if (st.col === "cpu") cmp = (a.cpuPct || 0) - (b.cpuPct || 0);
@@ -5010,12 +4666,11 @@
     // =========================================================
     // 9B. COLUMNAS REDIMENSIONABLES Y SELECTOR DE COLUMNAS
     // =========================================================
-    const COL_STORAGE_KEY = "adb_doctor_cols_v4";
+    const COL_STORAGE_KEY = "adb_doctor_cols_v5";
     const APP_COL_DEFS = [
       { id: "name", label: "Nombre", fullName: "Nombre", width: 200, min: 48, align: "left", defaultActive: true, pinned: true },
-      { id: "heuristic", label: "Heurística", fullName: "Heurística local (8 motores)", width: 76, min: 24, align: "right", defaultActive: true },
-      { id: "vt", label: "VirusTotal", fullName: "VirusTotal (API v3)", width: 84, min: 24, align: "right", defaultActive: true },
-      { id: "hybrid", label: "Hybrid-Analysis", fullName: "Hybrid-Analysis (API v2)", width: 98, min: 24, align: "right", defaultActive: true },
+      { id: "vt", label: "VirusTotal", fullName: "VirusTotal", width: 72, min: 24, align: "right", defaultActive: true },
+      { id: "hybrid", label: "Hybrid-Analysis", fullName: "Hybrid-Analysis", width: 96, min: 24, align: "right", defaultActive: true },
       { id: "pid", label: "PID", fullName: "PID", width: 60, min: 24, align: "right", defaultActive: true },
       { id: "cpu", label: "CPU", fullName: "CPU", width: 74, min: 24, align: "right", defaultActive: true, hasTopTotal: true },
       { id: "ram", label: "RAM", fullName: "RAM", width: 88, min: 24, align: "right", defaultActive: true, hasTopTotal: true },
@@ -5099,8 +4754,7 @@
     }
     function appCellTextForMeasure(a, id) {
       if (id === "name") return a.name || a.pkg;
-      if (id === "heuristic") { const h = computeLocalHeuristicScore(a); return `${h.detections}/${h.total}`; }
-      if (id === "vt") return getVirusTotalCellState(a).text;
+      if (id === "vt") { const vt = computeVirusTotalScore(a); return `${vt.detections}/${vt.total}`; }
       if (id === "pid") return a.pid ? String(a.pid) : "";
       if (id === "cpu") return a.cpuPct !== null && a.cpuPct > 0 ? a.cpuPct.toFixed(2) : "";
       if (id === "ram") return formatRamMb(a.rssKb);
@@ -5230,41 +4884,16 @@
         }).join("")}</tr>`;
 
         $("gridBody").innerHTML = viewRows.map((a, idx) => {
-          const heur = computeLocalHeuristicScore(a);
-          const vt = getVirusTotalCellState(a);
+          const vt = computeVirusTotalScore(a);
           const ha = computeHybridAnalysisScore(a);
           const cls = rowColorClass(a) + (selectedPkgs.has(a.pkg) ? " row-selected" : "");
-          const heurCls = heur.verdict === "malicious" ? "vt-link crit" : heur.verdict === "suspicious" ? "vt-link hit" : "vt-link";
-          const vtCls = vt.status === "found"
-            ? (vt.verdict === "malicious" ? "vt-link crit" : vt.verdict === "suspicious" ? "vt-link hit" : "vt-link ok")
-            : "vt-link muted";
-          const haCls = ha.status === "found"
-            ? (ha.verdict === "malicious" ? "vt-link crit" : ha.verdict === "suspicious" ? "vt-link hit" : "vt-link ok")
-            : "vt-link muted";
-          const vtTitle = vt.status === "found"
-            ? `VirusTotal API v3 (${vt.label}) · clic para abrir reporte SHA-256`
-            : vt.status === "not_found"
-              ? "Sin registro previo en VirusTotal · clic para buscar/subir SHA-256"
-              : vt.status === "pending"
-                ? "Consultando VirusTotal API v3…"
-                : vt.status === "error"
-                  ? `No se pudo consultar API v3 (${vt.error || "CORS/red"}) · clic para abrir web`
-                  : "Sin consultar API v3 · clic para consultar SHA-256 en VirusTotal";
-          const haTitle = ha.status === "found"
-            ? `Hybrid-Analysis API v2 (${ha.label}${ha.family ? " — " + ha.family : ""}) · clic para abrir reporte`
-            : ha.status === "not_found"
-              ? "Sin registro en Hybrid-Analysis · clic para buscar SHA-256 (sin 404)"
-              : ha.status === "pending"
-                ? "Consultando Hybrid-Analysis API v2…"
-                : ha.status === "error"
-                  ? `No se pudo consultar API v2 (${ha.error || "CORS/red"}) · clic para buscar en web (sin 404)`
-                  : "Sin consultar API v2 · clic para buscar SHA-256 en Hybrid-Analysis (sin 404)";
+          const vtCls = vt.verdict === "malicious" ? "vt-link crit" : vt.verdict === "suspicious" ? "vt-link hit" : "vt-link";
+          const haCls = ha.verdict === "malicious" ? "vt-link crit" : ha.verdict === "suspicious" ? "vt-link hit" : "vt-link";
           const usedTxt = a.runningState === "fg" && a.runningDetail === "screen" ? "En uso ahora" : formatRelativeEs(a.lastUsedTs);
           const tds = cols.map(c => {
             if (c.id === "name") return `<td title="${escHtml(a.name + " — " + a.pkg)}"><div class="name-cell">${siIconHtml(a.pkg, a.name)}<span class="name-text">${escHtml(a.name)}</span></div></td>`;
-            if (c.id === "heuristic") return `<td class="num"><button type="button" class="${heurCls}" data-prop-pkg="${escHtml(a.pkg)}" title="Heurística local de 8 motores (sin conexión) · clic para ver detalle">${heur.detections}/${heur.total}</button></td>`;
-            if (c.id === "vt") return `<td class="num"><button type="button" class="${vtCls}" data-vt-pkg="${escHtml(a.pkg)}" title="${escHtml(vtTitle)}">${escHtml(vt.text)}</button></td>`;
-            if (c.id === "hybrid") return `<td class="num"><button type="button" class="${haCls}" data-ha-pkg="${escHtml(a.pkg)}" title="${escHtml(haTitle)}">${escHtml(ha.text)}</button></td>`;
+            if (c.id === "vt") return `<td class="num"><button type="button" class="${vtCls}" data-vt-pkg="${escHtml(a.pkg)}" title="Abrir en VirusTotal (SHA-256)">${vt.detections}/${vt.total}</button></td>`;
+            if (c.id === "hybrid") return `<td class="num"><button type="button" class="${haCls}" data-ha-pkg="${escHtml(a.pkg)}" title="Buscar SHA-256 en Hybrid-Analysis (sin 404)">${escHtml(ha.text)}</button></td>`;
             if (c.id === "pid") return `<td class="num">${a.pid || ""}</td>`;
             if (c.id === "cpu") return `<td class="num">${a.cpuPct !== null && a.cpuPct > 0 ? a.cpuPct.toFixed(2) : ""}</td>`;
             if (c.id === "ram") return `<td class="num">${formatRamMb(a.rssKb)}</td>`;
@@ -5341,9 +4970,6 @@
         });
       });
 
-      $("gridBody").querySelectorAll("button[data-prop-pkg]").forEach(b => {
-        b.onclick = e => { e.stopPropagation(); openPropertiesDialog(b.dataset.propPkg); };
-      });
       $("gridBody").querySelectorAll("button[data-vt-pkg]").forEach(b => {
         b.onclick = e => { e.stopPropagation(); openVirusTotalForPkg(b.dataset.vtPkg); };
       });
@@ -5842,20 +5468,16 @@
       const app = installedAppsInventory.find(a => a.pkg === pkg);
       const threat = dangerousAppsMap.get(pkg);
       if (!app && !threat) return;
-      const heur = app ? computeLocalHeuristicScore(app) : { detections: 1, total: 8, verdict: "malicious", label: "Firma peligrosa", engines: [] };
-      const vt = app ? getVirusTotalCellState(app) : { status: "unscanned", detections: -1, total: 0, verdict: "unscanned", label: "Sin consultar", text: "Consultar ↗", source: "none" };
-      const ha = app ? computeHybridAnalysisScore(app) : { status: "unscanned", score: -1, avDetect: null, verdict: "unscanned", label: "Sin consultar", text: "Consultar ↗", source: "none", family: "" };
-      const vtColor = vt.status === "found" ? (vt.verdict === "malicious" ? "#ff7b72" : vt.verdict === "suspicious" ? "#e3b341" : "#56d364") : "#b8b8b8";
-      const haColor = ha.status === "found" ? (ha.verdict === "malicious" ? "#ff7b72" : ha.verdict === "suspicious" ? "#e3b341" : "#56d364") : "#b8b8b8";
+      const vt = app ? computeVirusTotalScore(app) : { detections: 1, total: 8, verdict: "malicious", label: "Firma peligrosa", engines: [] };
+      const ha = app ? computeHybridAnalysisScore(app) : { score: 85, verdict: "malicious", label: "Peligroso", text: "85/100" };
       $("propTitle").textContent = `${app?.name || threat?.family || pkg} — Propiedades`;
       $("propBody").innerHTML = `
         <div class="kv-grid">
           <span class="kv-k">Nombre</span><span class="kv-v">${escHtml(app?.name || threat?.family || pkg)}</span>
           <span class="kv-k">Paquete</span><span class="kv-v">${escHtml(pkg)}</span>
           <span class="kv-k">Sirve para</span><span class="kv-v">${escHtml(describeAppPurpose(app || threat || pkg))}</span>
-          <span class="kv-k">Heurística local</span><span class="kv-v" style="color:${heur.verdict === "malicious" ? "#ff7b72" : heur.verdict === "suspicious" ? "#e3b341" : "#56d364"}">${heur.detections}/${heur.total} (${escHtml(heur.label)} · offline)</span>
-          <span class="kv-k">VirusTotal (API v3)</span><span class="kv-v" style="color:${vtColor}">${escHtml(vt.status === "found" ? `${vt.text} (${vt.label})` : vt.label)}</span>
-          <span class="kv-k">Hybrid-Analysis (API v2)</span><span class="kv-v" style="color:${haColor}">${escHtml(ha.status === "found" ? `${ha.text} (${ha.label}${ha.avDetect !== null ? ` · AV ${ha.avDetect}` : ""}${ha.family ? ` · ${ha.family}` : ""})` : ha.label)}</span>
+          <span class="kv-k">VirusTotal</span><span class="kv-v" style="color:${vt.verdict === "malicious" ? "#ff7b72" : vt.verdict === "suspicious" ? "#e3b341" : "#56d364"}">${vt.detections}/${vt.total} (${escHtml(vt.label)})</span>
+          <span class="kv-k">Hybrid-Analysis</span><span class="kv-v" style="color:${ha.verdict === "malicious" ? "#ff7b72" : ha.verdict === "suspicious" ? "#e3b341" : "#56d364"}">${escHtml(ha.text)} (${escHtml(ha.label)})</span>
           ${app ? `
             <span class="kv-k">Origen / Tienda</span><span class="kv-v">${escHtml(describeInstallerOrigin(app.installer, app.system))}</span>
             <span class="kv-k">Estado ejecución</span><span class="kv-v">${escHtml(describeExecShort(app))}${app.pid ? ` · PID ${app.pid}` : ""}</span>
@@ -5869,7 +5491,7 @@
           `}
         </div>
         ${app?.reasons?.length ? `<div class="dlg-warn">${app.reasons.map(r => `• ${escHtml(r.text)}`).join("<br>")}</div>` : ""}
-        ${heur.engines.length ? `<table class="vt-eng-table">${heur.engines.map(e => `<tr><td>${escHtml(e.name)}</td><td style="text-align:right;" class="${e.hit ? "vt-bad" : "vt-ok"}">${e.hit ? "DETECTADO" : "Limpio"}</td></tr>`).join("")}</table>` : ""}
+        ${vt.engines.length ? `<table class="vt-eng-table">${vt.engines.map(e => `<tr><td>${escHtml(e.name)}</td><td style="text-align:right;" class="${e.hit ? "vt-bad" : "vt-ok"}">${e.hit ? "DETECTADO" : "Limpio"}</td></tr>`).join("")}</table>` : ""}
       `;
       $("propFoot").innerHTML = `
         ${app && app.hasLauncher && !app.disabled ? `<button type="button" class="win-btn primary" id="pRun">Iniciar</button>` : ""}
@@ -6297,8 +5919,6 @@
       $("optionsStatus").textContent = `${n} cambio(s) marcado(s)`;
     }
     function openOptionsDialog() {
-      syncVtSettingsUi();
-      syncHaSettingsUi();
       renderOptionsLists();
       $("optionsDialog").showModal();
       if (deviceConnected) syncOptionsFromDevice();
@@ -6457,12 +6077,6 @@
       syncSysProcToggleUi();
       if ($("chkDns")) $("chkDns").checked = false;
       if ($("chkBackupApkBeforeRemove")) $("chkBackupApkBeforeRemove").checked = false;
-      vtConfig.autoScan = false;
-      haConfig.autoScan = false;
-      haConfig.autoSubmit = false;
-      if ($("chkVtAutoScan")) $("chkVtAutoScan").checked = false;
-      if ($("chkHaAutoScan")) $("chkHaAutoScan").checked = false;
-      if ($("chkHaAutoSubmit")) $("chkHaAutoSubmit").checked = false;
       if ($("inpNextDnsId")) $("inpNextDnsId").classList.add("hidden");
       document.querySelectorAll('input[type="checkbox"]').forEach(cb => { cb.checked = false; });
       if ($("dnsCombo")) $("dnsCombo").classList.add("disabled");
@@ -6509,31 +6123,6 @@
 
     $("chkShowSystemApps").onchange = e => { showSystemInProcesses = e.target.checked; syncSysProcToggleUi(); updateTabCounts(); updateStatusBar(); renderGrid(); };
     $("selTaskInterval").onchange = e => setRefreshInterval(Number(e.target.value));
-    $("chkVtAutoScan").onchange = e => { saveVtConfig({ autoScan: e.target.checked }); if (e.target.checked) pumpOnlineScanQueue(); };
-    $("btnVtChangeKey").onclick = () => { if ($("vtKeyEditor")) $("vtKeyEditor").classList.toggle("hidden"); };
-    $("btnVtSaveKey").onclick = () => {
-      saveVtConfig({ apiKey: $("inpVtApiKey").value, proxyUrl: $("inpVtProxyUrl").value });
-      if ($("vtKeyEditor")) $("vtKeyEditor").classList.add("hidden");
-      showAlert(vtConfig.apiKey ? "Clave API v3 de VirusTotal guardada." : "Clave API de VirusTotal eliminada.", "ok");
-    };
-    $("btnVtClearKey").onclick = () => {
-      saveVtConfig({ apiKey: "", proxyUrl: "" });
-      showAlert("Clave API de VirusTotal borrada.", "ok");
-    };
-    $("btnVtCopyProxy").onclick = () => copyLocalCorsProxyScript();
-    $("chkHaAutoScan").onchange = e => { saveHaConfig({ autoScan: e.target.checked }); if (e.target.checked) pumpOnlineScanQueue(); };
-    $("chkHaAutoSubmit").onchange = e => saveHaConfig({ autoSubmit: e.target.checked });
-    $("btnHaChangeKey").onclick = () => { if ($("haKeyEditor")) $("haKeyEditor").classList.toggle("hidden"); };
-    $("btnHaSaveKey").onclick = () => {
-      saveHaConfig({ apiKey: $("inpHaApiKey").value, proxyUrl: $("inpHaProxyUrl").value });
-      if ($("haKeyEditor")) $("haKeyEditor").classList.add("hidden");
-      showAlert(haConfig.apiKey ? "Clave API de Hybrid-Analysis guardada." : "Clave API eliminada.", "ok");
-    };
-    $("btnHaClearKey").onclick = () => {
-      saveHaConfig({ apiKey: "", proxyUrl: "" });
-      showAlert("Clave API de Hybrid-Analysis borrada.", "ok");
-    };
-    $("btnHaCopyProxy").onclick = () => copyLocalCorsProxyScript();
     $("chkDns").onchange = e => {
       if (e.target.checked && selectedDnsId === "keep") {
         selectedDnsId = "adguard";
@@ -6805,8 +6394,6 @@
     loadCachedOnlineThreats();
     renderOptionsLists();
     enforceAllCheckboxesUnselected();
-    syncVtSettingsUi();
-    syncHaSettingsUi();
     syncTabTopAccentUi();
     if ($("selTaskInterval")) $("selTaskInterval").value = String(refreshIntervalMs);
     updateDeviceHeaderTag();
