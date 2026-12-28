@@ -448,8 +448,14 @@
         .snake-nudge {
             animation: snakeNudge 0.28s ease-out;
         }
-        .snake-ch {
+        .snake-txt, .snake-ch {
             display: inline;
+            font: inherit;
+            color: inherit;
+            letter-spacing: inherit;
+            line-height: inherit;
+        }
+        .snake-ch {
             transition: opacity 0.08s ease;
         }
         .snake-ch.eaten {
@@ -1363,7 +1369,7 @@
                         if (!node.nodeValue || !/\S/.test(node.nodeValue)) return NodeFilter.FILTER_REJECT;
                         const parent = node.parentElement;
                         if (!parent) return NodeFilter.FILTER_REJECT;
-                        if (parent.closest('.copy-btn, i, svg, script, style, .snake-ch, #snakeWindow, #snakeVictoryModal')) return NodeFilter.FILTER_REJECT;
+                        if (parent.closest('.copy-btn, i, svg, script, style, .snake-ch, .snake-txt, #snakeWindow, #snakeVictoryModal')) return NodeFilter.FILTER_REJECT;
                         return NodeFilter.FILTER_ACCEPT;
                     }
                 });
@@ -1373,6 +1379,7 @@
                     const parent = textNode.parentNode;
                     if (!parent) continue;
                     const origText = textNode.nodeValue;
+                    const isFlexOrGrid = /(flex|grid)/i.test(getComputedStyle(parent).display);
                     const frag = document.createDocumentFragment();
                     const created = [];
                     for (const ch of origText) {
@@ -1381,22 +1388,28 @@
                             frag.appendChild(tn);
                             created.push(tn);
                         } else {
-                            const sp = document.createElement('span');
+                            const sp = document.createElement('s-ch');
                             sp.className = 'snake-ch';
                             sp.textContent = ch;
                             frag.appendChild(sp);
                             created.push(sp);
                         }
                     }
-                    eatenRecords.push({ parent, nodes: created, origText });
-                    parent.replaceChild(frag, textNode);
+                    if (isFlexOrGrid) {
+                        const wrap = document.createElement('s-txt');
+                        wrap.className = 'snake-txt';
+                        wrap.appendChild(frag);
+                        eatenRecords.push({ parent, nodes: [wrap], origText });
+                        parent.replaceChild(wrap, textNode);
+                    } else {
+                        eatenRecords.push({ parent, nodes: created, origText });
+                        parent.replaceChild(frag, textNode);
+                    }
                 }
             }
 
             function prepareEdibleText() {
                 textPrepared = true;
-                const containers = document.querySelectorAll(EDIBLE_SELECTOR);
-                containers.forEach((root) => wrapEdibleRoot(root));
             }
 
             function restoreEatenText() {
