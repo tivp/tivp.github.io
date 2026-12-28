@@ -4242,8 +4242,9 @@
       if (!pkg) return;
       const sha256 = await getApkSha256(pkg);
       if (sha256) {
+        navigator.clipboard?.writeText(sha256).catch(() => {});
         psOk(`Hybrid-Analysis SHA-256 (${pkg}): ${sha256}`);
-        window.open(`https://www.hybrid-analysis.com/search?query=${sha256}`, "_blank", "noopener,noreferrer");
+        window.open(`https://www.hybrid-analysis.com/sample/${sha256}`, "_blank", "noopener,noreferrer");
         return;
       }
       window.open(`https://www.hybrid-analysis.com/search?query=${encodeURIComponent(pkg)}`, "_blank", "noopener,noreferrer");
@@ -4914,7 +4915,7 @@
             if (c.id === "name") return `<td title="${escHtml(a.name + " — " + a.pkg)}"><div class="name-cell">${siIconHtml(a.pkg, a.name)}<span class="name-text">${escHtml(a.name)}</span></div></td>`;
             if (c.id === "heuristic") return `<td class="num"><button type="button" class="${vtCls}" data-prop-pkg="${escHtml(a.pkg)}" title="Heurística local de 8 motores · clic para ver detalle">${vt.detections}/${vt.total}</button></td>`;
             if (c.id === "vt") return `<td class="num"><button type="button" class="${vtCls}" data-vt-pkg="${escHtml(a.pkg)}" title="Abrir en VirusTotal (SHA-256)">${vt.detections}/${vt.total}</button></td>`;
-            if (c.id === "hybrid") return `<td class="num"><button type="button" class="${haCls}" data-ha-pkg="${escHtml(a.pkg)}" title="Buscar SHA-256 en Hybrid-Analysis (sin 404)">${escHtml(ha.text)}</button></td>`;
+            if (c.id === "hybrid") return `<td class="num"><button type="button" class="${haCls}" data-ha-pkg="${escHtml(a.pkg)}" title="Abrir reporte SHA-256 en Hybrid-Analysis">${escHtml(ha.text)}</button></td>`;
             if (c.id === "pid") return `<td class="num">${a.pid || ""}</td>`;
             if (c.id === "cpu") return `<td class="num">${a.cpuPct !== null && a.cpuPct > 0 ? a.cpuPct.toFixed(2) : ""}</td>`;
             if (c.id === "ram") return `<td class="num">${formatRamMb(a.rssKb)}</td>`;
