@@ -806,6 +806,153 @@
     .busy-text { min-width: 0; }
     #busyTitle { font-size: 13px; color: #ffffff; margin-bottom: 3px; }
     #busyDetail { font-size: 11.5px; color: #b5b5b5; line-height: 1.35; word-break: break-word; }
+
+    /* Overlay fade de compatibilidad Android / iPhone + vista dev (Ctrl+N / Alt+N) */
+    #platformGateOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9998;
+      background: rgba(14, 14, 16, 0.84);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+    #platformGateOverlay.open { opacity: 1; pointer-events: auto; }
+    .pg-card {
+      width: min(460px, calc(100vw - 24px));
+      max-height: calc(100dvh - 28px);
+      background: #202020;
+      border: 1px solid #454545;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.76);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transform: translateY(6px);
+      transition: transform 0.22s ease;
+    }
+    #platformGateOverlay.open .pg-card { transform: translateY(0); }
+    .pg-x {
+      width: 46px;
+      height: 100%;
+      padding: 0;
+      margin: 0;
+      flex: 0 0 auto;
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      outline: none;
+      color: #dcdcdc;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: background 0.1s ease, color 0.1s ease;
+    }
+    .pg-x:hover { background: #c42b1c; color: #ffffff; }
+    .pg-x:active { background: #a82215; color: #ffffff; }
+    .pg-x:focus { outline: none; }
+    .pg-x:focus-visible { outline: 1px solid #666666; outline-offset: -2px; }
+    .pg-body {
+      padding: 16px 18px 14px;
+      overflow-y: auto;
+      color: #e2e2e2;
+      font-size: 12px;
+      line-height: 1.5;
+      user-select: text;
+    }
+    .pg-hero {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .pg-badge {
+      width: 42px;
+      height: 42px;
+      flex: 0 0 42px;
+      border-radius: 6px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #3c3c3c;
+      background: #191919;
+    }
+    .pg-badge.android { background: #132a1d; border-color: #276942; color: #3ddc84; }
+    .pg-badge.iphone { background: #331719; border-color: #7c2e33; color: #ff7b72; }
+    .pg-title { font-size: 14px; color: #ffffff; margin: 0 0 4px; }
+    .pg-sub { font-size: 12px; color: #b8c0ca; margin: 0; }
+    .pg-notice {
+      padding: 8px 10px;
+      margin-bottom: 12px;
+      font-size: 11.5px;
+      border: 1px solid #3e3e3e;
+      background: #181818;
+      color: #d5dce6;
+    }
+    .pg-notice.android { background: #14241c; border-color: #29593d; color: #c7f0d3; }
+    .pg-notice.iphone { background: #33191b; border-color: #742c31; color: #ffd4d2; }
+    .pg-steps {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .pg-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 7px 9px;
+      background: #191919;
+      border: 1px solid #323232;
+    }
+    .pg-num {
+      width: 19px;
+      height: 19px;
+      flex: 0 0 19px;
+      border-radius: 50%;
+      background: #0f3f63;
+      color: #ffffff;
+      font-size: 11px;
+      display: grid;
+      place-items: center;
+      margin-top: 1px;
+    }
+    .pg-step code {
+      background: #141414;
+      border: 1px solid #3c3c3c;
+      padding: 0 4px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #dceeff;
+      white-space: nowrap;
+    }
+    .pg-foot {
+      padding: 9px 14px;
+      background: #1b1b1b;
+      border-top: 1px solid #363636;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .pg-devbar {
+      padding: 6px 14px;
+      background: #162230;
+      border-top: 1px solid #2b4a68;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 11px;
+      color: #b6d8f5;
+    }
     .dlg-titlebar {
       height: 30px;
       background: #1b1b1b;
@@ -1569,6 +1716,7 @@
       <div class="kv-grid" style="margin-bottom:0;">
         <span class="kv-k">Ctrl+K</span><span class="kv-v">Enfocar buscador</span>
         <span class="kv-k">Ctrl+I</span><span class="kv-v">Información del sistema</span>
+        <span class="kv-k">Ctrl+N / Alt+N</span><span class="kv-v">Vista dev: Android / iPhone / Original</span>
         <span class="kv-k">F5</span><span class="kv-v">Actualizar</span>
         <span class="kv-k">F6</span><span class="kv-v">Actualizar automáticamente</span>
         <span class="kv-k">Enter / Doble clic</span><span class="kv-v">Propiedades (8 motores VT)</span>
@@ -1673,6 +1821,28 @@
       <div class="busy-text">
         <div id="busyTitle">Enviando al dispositivo…</div>
         <div id="busyDetail">Espera un momento, estoy aplicando lo que pediste.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Overlay fade de compatibilidad Android / iPhone -->
+  <div id="platformGateOverlay" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="pgTitle">
+    <div class="pg-card">
+      <div class="dlg-titlebar">
+        <span class="dlg-title-left">
+          <span id="pgTitleIcon" style="display:inline-flex;align-items:center;"></span>
+          <span id="pgTitle">Compatibilidad del sistema</span>
+        </span>
+        <button type="button" class="pg-x" id="btnPgClose" tabindex="-1" aria-label="Cerrar"><svg viewBox="0 0 10 10" width="10" height="10" fill="currentColor" aria-hidden="true"><polygon points="0.8,0.1 0.1,0.8 4.3,5 0.1,9.2 0.8,9.9 5,5.7 9.2,9.9 9.9,9.2 5.7,5 9.9,0.8 9.2,0.1 5,4.3"/></svg></button>
+      </div>
+      <div class="pg-body" id="pgBody"></div>
+      <div class="pg-foot">
+        <button type="button" class="win-btn" id="btnPgCopyUrl">Copiar enlace para PC</button>
+        <button type="button" class="win-btn primary" id="btnPgDismiss">Continuar</button>
+      </div>
+      <div class="pg-devbar hidden" id="pgDevBar">
+        <span id="pgDevLabel">Modo dev</span>
+        <button type="button" class="win-btn sm" id="btnPgNextMode">Siguiente (Alt+N / Ctrl+N)</button>
       </div>
     </div>
   </div>
@@ -5794,12 +5964,106 @@
     $("btnDiagCopy").onclick = () => navigator.clipboard?.writeText($("diagPre").textContent || "").then(() => showAlert("Diagnóstico copiado al portapapeles.", "ok"));
     document.querySelectorAll("[data-close]").forEach(b => { b.onclick = () => $(b.dataset.close).close(); });
 
+    const PLATFORM_PREVIEW_CYCLE = ["original", "android", "iphone"];
+    let platformPreviewMode = "original";
+    let platformPreviewIsDev = false;
+
+    const PG_ICONS = {
+      android: (sz, color = "currentColor") => `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="${color}" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.65.65 0 0 0-1.13-.65l-1.88 3.25A11.43 11.43 0 0 0 12 8c-1.58 0-3.09.32-4.43.9L5.69 5.65a.65.65 0 0 0-1.13.65L6.4 9.48A10.1 10.1 0 0 0 1 18h22a10.1 10.1 0 0 0-5.4-8.52z"/><circle cx="7.5" cy="14" r="1.2" fill="#132a1d"/><circle cx="16.5" cy="14" r="1.2" fill="#132a1d"/></svg>`,
+      iphone: (sz, color = "currentColor") => `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="${color}" aria-hidden="true"><path d="M7 2a2.5 2.5 0 0 0-2.5 2.5v15A2.5 2.5 0 0 0 7 22h10a2.5 2.5 0 0 0 2.5-2.5v-15A2.5 2.5 0 0 0 17 2H7zm3 2h4a.6.6 0 0 1 0 1.2h-4a.6.6 0 0 1 0-1.2zM6.5 6.5h11v11.5h-11V6.5zM12 19.2a1.1 1.1 0 1 1 0 2.2 1.1 1.1 0 0 1 0-2.2z"/></svg>`
+    };
+
+    function detectClientPlatform(uaStr = navigator.userAgent || "", platStr = navigator.platform || "", touchPts = navigator.maxTouchPoints || 0) {
+      const ua = String(uaStr || "");
+      if (/iPhone|iPad|iPod/i.test(ua) || (platStr === "MacIntel" && touchPts > 1)) return "iphone";
+      if (/Android/i.test(ua)) return "android";
+      return "original";
+    }
+
+    function renderPlatformGate(mode, isDev = false) {
+      const ov = $("platformGateOverlay");
+      if (!ov) return;
+      platformPreviewMode = PLATFORM_PREVIEW_CYCLE.includes(mode) ? mode : "original";
+      platformPreviewIsDev = !!isDev;
+      if (platformPreviewMode === "original") {
+        ov.classList.remove("open");
+        ov.setAttribute("aria-hidden", "true");
+        if ($("pgDevBar")) $("pgDevBar").classList.add("hidden");
+        return;
+      }
+      if (platformPreviewMode === "android") {
+        $("pgTitleIcon").innerHTML = PG_ICONS.android(14, "#3ddc84");
+        $("pgTitle").textContent = "ADB Doctor en Android";
+        $("pgBody").innerHTML = `
+          <div class="pg-hero">
+            <div class="pg-badge android">${PG_ICONS.android(24, "#3ddc84")}</div>
+            <div>
+              <p class="pg-title">Estás abriendo esto desde un Android</p>
+              <p class="pg-sub">Para analizar tu teléfono por WebUSB necesitas conectarlo a un PC (o a otro Android por cable OTG).</p>
+            </div>
+          </div>
+          <div class="pg-notice android">Un teléfono no puede conectarse a sí mismo por USB ADB. Sigue estos pasos para dejarlo listo:</div>
+          <ol class="pg-steps">
+            <li class="pg-step"><span class="pg-num">1</span><span>En tu Android ve a <code>Ajustes</code> → <code>Acerca del teléfono</code> y pulsa 7 veces en <code>Número de compilación</code> (o <code>Versión de OS</code>).</span></li>
+            <li class="pg-step"><span class="pg-num">2</span><span>Entra a <code>Opciones de desarrollador</code> y activa <code>Depuración USB</code>. En Xiaomi/HyperOS activa también <code>Depuración USB (Ajustes de seguridad)</code>.</span></li>
+            <li class="pg-step"><span class="pg-num">3</span><span>Abre <code>tivp.github.io/adb-doctor</code> en Chrome, Edge o Brave desde un PC (o un segundo Android vía OTG) y pulsa <code>Conectar USB</code>.</span></li>
+          </ol>
+        `;
+        $("btnPgDismiss").textContent = "Continuar de todos modos";
+      } else {
+        $("pgTitleIcon").innerHTML = PG_ICONS.iphone(14, "#ff7b72");
+        $("pgTitle").textContent = "iPhone / iOS no compatible";
+        $("pgBody").innerHTML = `
+          <div class="pg-hero">
+            <div class="pg-badge iphone">${PG_ICONS.iphone(24, "#ff7b72")}</div>
+            <div>
+              <p class="pg-title">Este dispositivo no es compatible</p>
+              <p class="pg-sub">ADB Doctor funciona exclusivamente con teléfonos Android / Xiaomi desde un navegador con WebUSB.</p>
+            </div>
+          </div>
+          <div class="pg-notice iphone">Apple / iOS bloquea WebUSB en Safari y en todos los navegadores de iPhone e iPad, y el protocolo ADB no existe en iOS.</div>
+          <ol class="pg-steps">
+            <li class="pg-step"><span class="pg-num">1</span><span>Abre <code>tivp.github.io/adb-doctor</code> desde un PC (Windows, Linux o macOS) usando Chrome, Edge o Brave.</span></li>
+            <li class="pg-step"><span class="pg-num">2</span><span>Conecta un teléfono Android con <code>Depuración USB</code> activada para escanear procesos, amenazas y ajustes.</span></li>
+          </ol>
+        `;
+        $("btnPgDismiss").textContent = "Ver interfaz igualmente";
+      }
+      if ($("pgDevBar")) {
+        $("pgDevBar").classList.toggle("hidden", !platformPreviewIsDev);
+        if (platformPreviewIsDev && $("pgDevLabel")) {
+          $("pgDevLabel").textContent = platformPreviewMode === "android"
+            ? "Vista dev: Android (1/2) — pulsa Alt+N o Ctrl+N"
+            : "Vista dev: iPhone / iOS (2/2) — pulsa Alt+N o Ctrl+N";
+        }
+      }
+      ov.classList.add("open");
+      ov.setAttribute("aria-hidden", "false");
+    }
+
+    function cyclePlatformPreviewMode() {
+      const idx = PLATFORM_PREVIEW_CYCLE.indexOf(platformPreviewMode);
+      const next = PLATFORM_PREVIEW_CYCLE[(idx + 1) % PLATFORM_PREVIEW_CYCLE.length];
+      renderPlatformGate(next, next !== "original");
+      if (next === "original") showAlert("Vista previa: Original (PC).", "ok");
+    }
+
+    $("btnPgClose").onclick = () => renderPlatformGate("original", false);
+    $("btnPgDismiss").onclick = () => renderPlatformGate("original", false);
+    $("btnPgNextMode").onclick = () => cyclePlatformPreviewMode();
+    $("btnPgCopyUrl").onclick = () => navigator.clipboard?.writeText("https://tivp.github.io/adb-doctor").then(() => showAlert("Enlace copiado: https://tivp.github.io/adb-doctor", "ok"));
+    $("platformGateOverlay").onclick = e => { if (e.target === $("platformGateOverlay")) renderPlatformGate("original", false); };
+
     document.addEventListener("keydown", e => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("searchInput").focus(); $("searchInput").select(); }
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "i") { e.preventDefault(); openSysInfoDialog(); }
+      else if ((((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) || (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey)) && e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        cyclePlatformPreviewMode();
+      }
       else if (e.key === "F5") { e.preventDefault(); if (!isBusyNow) refreshAllNow(); }
       else if (e.key === "F6") { e.preventDefault(); toggleAutoRefresh(); }
-      else if (e.key === "Escape") { closePopupMenu(); closeDnsMenu(); }
+      else if (e.key === "Escape") { closePopupMenu(); closeDnsMenu(); renderPlatformGate("original", false); }
       else if (e.key === "Enter" && !isBusyNow && !e.target.closest("input,select,button,dialog") && selectedPkgs.size === 1) openPropertiesDialog([...selectedPkgs][0]);
       else if (e.key === "Delete" && !isBusyNow && !e.target.closest("input,select,dialog") && selectedPkgs.size) executeOps(buildOpsForPkgs([...selectedPkgs], "force_stop"));
     });
@@ -5818,6 +6082,8 @@
     updateStatusBar();
     updateEmptyState();
     renderHistoryTable();
+    const detectedOs = detectClientPlatform();
+    if (detectedOs !== "original") renderPlatformGate(detectedOs, false);
     psInfo("System Informer (ADB Doctor) iniciado — 100% casillas desmarcadas · aviso web + vibración activo.");
     syncOnlineDangerousLists(false);
     autoReconnectPromise = tryAutoReconnect().finally(() => { autoReconnectPromise = null; });
