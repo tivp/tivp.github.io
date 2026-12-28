@@ -637,7 +637,7 @@
                 padding-bottom: 12px;
             }
             .header-content { max-width: 100%; text-align: center; }
-            .scene-3d { position: relative; top: auto; bottom: auto; left: auto; margin-left: calc(50% - 50vw); height: 260px; margin-bottom: 12px; }
+            .scene-3d { position: relative; top: auto; bottom: auto; left: 50%; transform: translateX(-50%); width: 100vw; height: 290px; margin: 4px 0 10px; }
             .pronto-stage { height: 220px; }
             .nitrome-title { font-size: 0.6rem; }
             .nitrome-footer { font-size: 0.5rem; }
@@ -802,7 +802,9 @@
 
             let width = window.innerWidth || 1200;
             let height = 460;
+            let isMobile = width <= 768;
             let centerX = width * 0.72;
+            let centerY = height * 0.5;
             let scale = 150;
             let planeMinX = -7.0;
             let planeMaxX = 3.8;
@@ -811,21 +813,28 @@
                 const rect = scene.getBoundingClientRect();
                 width = Math.max(240, Math.round(rect.width || window.innerWidth || 1200));
                 height = Math.max(200, Math.round(rect.height || 460));
+                isMobile = width <= 768;
                 const dpr = Math.min(window.devicePixelRatio || 1, 2);
                 canvas.width = Math.round(width * dpr);
                 canvas.height = Math.round(height * dpr);
                 ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-                if (width > 768) {
+                if (!isMobile) {
                     centerX = width * 0.5 + Math.min(width * 0.24, 240);
+                    centerY = height * 0.5;
                     scale = Math.min(height * 0.36, width * 0.22);
+                    const safeScale = Math.max(1, scale);
+                    planeMinX = -Math.max(3.6, (centerX / safeScale) * 1.45);
+                    planeMaxX = Math.max(2.6, ((width - centerX) / safeScale) * 1.45);
                 } else {
                     centerX = width * 0.5;
-                    scale = Math.min(height * 0.42, width * 0.28);
+                    centerY = height * 0.45;
+                    scale = Math.min(height * 0.44, width * 0.34);
+                    const safeScale = Math.max(1, scale);
+                    const halfSpan = Math.max(3.2, (centerX / safeScale) * 1.48);
+                    planeMinX = -halfSpan;
+                    planeMaxX = halfSpan;
                 }
-                const safeScale = Math.max(1, scale);
-                planeMinX = -Math.max(3.6, (centerX / safeScale) * 1.45);
-                planeMaxX = Math.max(2.6, ((width - centerX) / safeScale) * 1.45);
             }
             resize();
             window.addEventListener('resize', resize);
@@ -917,7 +926,7 @@
                 const persp = FOV / (FOV + z2 + CAM_Z - 1.5);
                 return {
                     sx: centerX + x1 * scale * persp,
-                    sy: height * 0.5 + y2 * scale * persp,
+                    sy: centerY + y2 * scale * persp,
                     z: z2,
                     p: persp
                 };
@@ -964,7 +973,8 @@
                 time += dt;
 
                 if (!isDragging) {
-                    rotY += velY + (DEFAULT_ROT_Y - rotY) * 0.015;
+                    const targetRotY = isMobile ? 0 : DEFAULT_ROT_Y;
+                    rotY += velY + (targetRotY - rotY) * 0.015;
                     rotX = Math.max(-0.35, Math.min(1.18, rotX + velX));
                     velX *= 0.93;
                     velY *= 0.93;
@@ -1092,15 +1102,15 @@
                     const item = drawList[i];
                     if (item.type === 'seg') {
                         const t = item.presence;
-                        const rr = Math.round(148 + (255 - 148) * t);
-                        const gg = Math.round(163 + (85 - 163) * t);
-                        const bb = Math.round(184 + (0 - 184) * t);
-                        const alpha = (0.16 + t * 0.44) * item.fade;
+                        const rr = Math.round(60 + (255 - 60) * t);
+                        const gg = Math.round(72 + (85 - 72) * t);
+                        const bb = Math.round(88 + (0 - 88) * t);
+                        const alpha = (0.34 + t * 0.42) * item.fade;
                         ctx.beginPath();
                         ctx.moveTo(item.a.sx, item.a.sy);
                         ctx.lineTo(item.b.sx, item.b.sy);
                         ctx.strokeStyle = `rgba(${rr}, ${gg}, ${bb}, ${alpha.toFixed(3)})`;
-                        ctx.lineWidth = 0.68 + t * 0.56;
+                        ctx.lineWidth = 0.78 + t * 0.52;
                         ctx.stroke();
                     } else if (item.type === 'node') {
                         const nd = item.nd;
