@@ -145,6 +145,8 @@
     .tb-btn.icon-only { width: 26px; padding: 0; justify-content: center; }
     .tb-btn:disabled { opacity: 0.42; cursor: not-allowed; }
     .tb-btn svg { width: 14px; height: 14px; flex: 0 0 14px; }
+    #btnSyncThreats.is-syncing { cursor: progress; opacity: 1; }
+    #btnSyncThreats.is-syncing:hover { background: transparent; }
     #btnSyncThreats.is-syncing svg { animation: busySpin 0.75s linear infinite; }
     .tb-sep { width: 1px; height: 16px; align-self: center; background: #464646; margin: 0 2px; flex: 0 0 1px; }
 
@@ -524,6 +526,7 @@
     .vt-link:hover { text-decoration: underline; color: #fff; }
     .vt-link.hit { font-weight: 400; color: #ffe58f; }
     .vt-link.crit { font-weight: 400; color: #ffb3b3; }
+    .vt-link.dimmed { opacity: 0.46; cursor: default; pointer-events: none; text-decoration: none; }
 
     /* Empty state Win32 cuando no hay USB conectado */
     #emptyOverlay {
@@ -2329,10 +2332,12 @@
 
     const SYNC_SHIELD_SVG = '<svg viewBox="0 0 24 24" fill="#f0c36d"><path d="M12 2L4 5.5v6.1c0 5 3.4 9.6 8 10.9 4.6-1.3 8-5.9 8-10.9V5.5L12 2zm-1.1 13.7L7.5 12.3l1.4-1.4 2 2 4.6-4.6 1.4 1.4-6 6z"/></svg>';
     const SYNC_SPIN_SVG = '<svg viewBox="0 0 24 24" fill="#f0c36d"><path d="M12 2a10 10 0 1 0 10 10h-2.8A7.2 7.2 0 1 1 12 4.8V2z"/></svg>';
+    let syncThreatsInFlight = false;
     function setSyncThreatsLoading(loading) {
       const btn = $("btnSyncThreats");
       if (!btn) return;
-      btn.disabled = !!loading;
+      btn.disabled = false;
+      btn.setAttribute("aria-busy", String(!!loading));
       btn.classList.toggle("is-syncing", !!loading);
       btn.innerHTML = loading ? SYNC_SPIN_SVG : SYNC_SHIELD_SVG;
       btn.title = loading
@@ -2341,6 +2346,8 @@
     }
 
     async function syncOnlineDangerousLists(manual = false) {
+      if (syncThreatsInFlight) return;
+      syncThreatsInFlight = true;
       setSyncThreatsLoading(true);
       try {
         if (manual) psInfo("Descargando listas online (AssoEchap + Amnesty MVT + UAD-NG)...");
@@ -2423,6 +2430,7 @@
         updateTabCounts();
         updateStatusBar();
       } finally {
+        syncThreatsInFlight = false;
         setSyncThreatsLoading(false);
       }
     }
@@ -4187,9 +4195,16 @@
       showAlert(autoRefreshEnabled ? "Actualización automática activada (F6)." : "Actualización automática pausada (F6).");
     }
 
+    function hasResolvableApkLink(app) {
+      return deviceConnected && !!app && !app.uninstalledU0 && apkSha256Cache.get(app.pkg) !== "NONE";
+    }
+
     async function getApkSha256(pkg) {
       if (!pkg || !deviceConnected || /['"`;|&$]/.test(pkg)) return "";
-      if (apkSha256Cache.has(pkg)) return apkSha256Cache.get(pkg);
+      if (apkSha256Cache.has(pkg)) {
+        const cached = apkSha256Cache.get(pkg);
+        return cached === "NONE" ? "" : cached;
+      }
       try {
         const pathOut = await adb.shell(`pm path ${pkg} 2>/dev/null`, 6000, true).catch(() => "");
         const paths = pathOut.split(/\r?\n/).map(l => l.trim()).filter(l => l.startsWith("package:")).map(l => l.slice(8).trim());
@@ -4204,6 +4219,7 @@
           }
         }
       } catch {}
+      apkSha256Cache.set(pkg, "NONE");
       return "";
     }
 
@@ -4215,7 +4231,8 @@
         window.open(`https://www.virustotal.com/gui/file/${sha256}`, "_blank", "noopener,noreferrer");
         return;
       }
-      window.open(`https://www.virustotal.com/gui/search/${encodeURIComponent(pkg)}`, "_blank", "noopener,noreferrer");
+      if (activeTab !== "log") renderGrid();
+      showAlert("No se encontró el APK/SHA-256 para abrir reporte.", "warn");
     }
 
     async function openHybridAnalysisForPkg(pkg) {
@@ -4227,7 +4244,8 @@
         window.open(`https://www.hybrid-analysis.com/sample/${sha256}`, "_blank", "noopener,noreferrer");
         return;
       }
-      window.open(`https://www.hybrid-analysis.com/search?query=${encodeURIComponent(pkg)}`, "_blank", "noopener,noreferrer");
+      if (activeTab !== "log") renderGrid();
+      showAlert("No se encontró el APK/SHA-256 para abrir reporte.", "warn");
     }
 
     function buildLaunchCmd(pkg, launcherComp = "") {
@@ -4890,12 +4908,17 @@
           const cls = rowColorClass(a) + (selectedPkgs.has(a.pkg) ? " row-selected" : "");
           const vtCls = vt.verdict === "malicious" ? "vt-link crit" : vt.verdict === "suspicious" ? "vt-link hit" : "vt-link";
           const haCls = ha.verdict === "malicious" ? "vt-link crit" : ha.verdict === "suspicious" ? "vt-link hit" : "vt-link";
+          const canOpenApk = hasResolvableApkLink(a);
+          const vtLinkCls = canOpenApk ? vtCls : `${vtCls} dimmed`;
+          const haLinkCls = canOpenApk ? haCls : `${haCls} dimmed`;
+          const vtBtnAttr = canOpenApk ? `data-vt-pkg="${escHtml(a.pkg)}" title="Abrir en VirusTotal (SHA-256)"` : `disabled tabindex="-1" title="Sin reporte disponible (sin APK/SHA-256 accesible)"`;
+          const haBtnAttr = canOpenApk ? `data-ha-pkg="${escHtml(a.pkg)}" title="Abrir reporte SHA-256 en Hybrid-Analysis"` : `disabled tabindex="-1" title="Sin reporte disponible (sin APK/SHA-256 accesible)"`;
           const usedTxt = a.runningState === "fg" && a.runningDetail === "screen" ? "En uso ahora" : formatRelativeEs(a.lastUsedTs);
           const tds = cols.map(c => {
             if (c.id === "name") return `<td title="${escHtml(a.name + " — " + a.pkg)}"><div class="name-cell">${siIconHtml(a.pkg, a.name)}<span class="name-text">${escHtml(a.name)}</span></div></td>`;
             if (c.id === "heuristic") return `<td class="num"><button type="button" class="${vtCls}" data-prop-pkg="${escHtml(a.pkg)}" title="Heurística local de 8 motores · clic para ver detalle">${vt.detections}/${vt.total}</button></td>`;
-            if (c.id === "vt") return `<td class="num"><button type="button" class="${vtCls}" data-vt-pkg="${escHtml(a.pkg)}" title="Abrir en VirusTotal (SHA-256)">${vt.detections}/${vt.total}</button></td>`;
-            if (c.id === "hybrid") return `<td class="num"><button type="button" class="${haCls}" data-ha-pkg="${escHtml(a.pkg)}" title="Abrir reporte SHA-256 en Hybrid-Analysis">${escHtml(ha.text)}</button></td>`;
+            if (c.id === "vt") return `<td class="num"><button type="button" class="${vtLinkCls}" ${vtBtnAttr}>${vt.detections}/${vt.total}</button></td>`;
+            if (c.id === "hybrid") return `<td class="num"><button type="button" class="${haLinkCls}" ${haBtnAttr}>${escHtml(ha.text)}</button></td>`;
             if (c.id === "pid") return `<td class="num">${a.pid || ""}</td>`;
             if (c.id === "cpu") return `<td class="num">${a.cpuPct !== null && a.cpuPct > 0 ? a.cpuPct.toFixed(2) : ""}</td>`;
             if (c.id === "ram") return `<td class="num">${formatRamMb(a.rssKb)}</td>`;
