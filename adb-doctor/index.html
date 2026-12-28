@@ -1874,7 +1874,7 @@
           factory: buildHomeLongPressCmd("factory"),
           none: buildHomeLongPressCmd("none")
         },
-        name: "Botón Inicio (pulsación larga)",
+        name: "Botón Inicio (pulsación corta)",
         desc: "Asistente (ON + rol Google/Gemini), Inicio (interruptor OFF) o Nada forzado (ON + Asistente=Ninguno); verifica y abre el ajuste exacto si la ROM bloquea ADB.",
         checked: false
       }
@@ -4193,7 +4193,7 @@
         if (errs) {
           showAlert(`Completado con errores: ${done.length} OK, ${errs} error(es).`, "warn");
         } else if (warnsCount) {
-          showAlert(`Aplicado con avisos (${warnsCount}): revisa Registro / Historial (en Android 10+/HyperOS usa «Pulsación larga» o activa «Depuración USB - Ajustes de seguridad»).`, "warn");
+          showAlert(`Aplicado con avisos (${warnsCount}): revisa Registro / Historial o activa «Depuración USB (Ajustes de seguridad)».`, "warn");
         } else {
           showAlert(`Listo: ${done.length} cambio(s) aplicado(s) + aviso enviado al móvil.`, "ok");
         }
@@ -5390,7 +5390,7 @@
         syncSingleSetting(h);
       }
 
-      // Botón Inicio (pulsación larga)
+      // Botón Inicio (pulsación corta)
       const homeItem = HIDDEN_SETTINGS.find(h => h.id === "nav_home_btn");
       if (homeItem && ("secure_assist_long_press_home_enabled" in kv || "system_long_press_home_key" in kv || "global_long_press_home_key" in kv || "role_assistant" in kv)) {
         const assistLp = kv.secure_assist_long_press_home_enabled;
