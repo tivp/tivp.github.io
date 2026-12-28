@@ -727,9 +727,9 @@
             <div class="pronto-showcase" id="prontoShowcase">
                 <div class="file-info">Próximos Proyectos</div>
                 <div class="pronto-stage" id="prontoStage">
-                    <canvas id="prontoCanvas" aria-label="Texto 3D Pronto estilo Roblox interactivo"></canvas>
+                    <canvas id="prontoCanvas" aria-label="Texto 3D Pronto... estilo Roblox interactivo"></canvas>
                 </div>
-                <div class="pronto-hint">Arrastra «Pronto» para girarlo en 3D</div>
+                <div class="pronto-hint">Arrastra «Pronto...» para girarlo en 3D</div>
             </div>
         </section>
 
@@ -2745,7 +2745,52 @@
                 }
             }
 
-            // Construir las letras 3D gruesas:  P  r  o  n  t  o
+            // Cilindro biselado 3D para los puntos suspensivos (mismo look SmoothPlastic)
+            function addDot(cx, cy, r, segs) {
+                const rB = r - bevel;
+                const nf = [0, 0, 1];
+                const nb = [0, 0, -1];
+                for (let i = 0; i < segs; i++) {
+                    const a0 = (i / segs) * Math.PI * 2;
+                    const a1 = ((i + 1) / segs) * Math.PI * 2;
+                    const c0 = Math.cos(a0), s0 = Math.sin(a0);
+                    const c1 = Math.cos(a1), s1 = Math.sin(a1);
+                    const n0 = norm3(c0, s0, 0);
+                    const n1 = norm3(c1, s1, 0);
+                    const bof0 = norm3(c0 * 0.72, s0 * 0.72, 0.7);
+                    const bof1 = norm3(c1 * 0.72, s1 * 0.72, 0.7);
+                    const bob0 = norm3(c0 * 0.72, s0 * 0.72, -0.7);
+                    const bob1 = norm3(c1 * 0.72, s1 * 0.72, -0.7);
+
+                    const o0x = cx + r * c0, o0y = cy + r * s0;
+                    const o1x = cx + r * c1, o1y = cy + r * s1;
+                    const b0x = cx + rB * c0, b0y = cy + rB * s0;
+                    const b1x = cx + rB * c1, b1y = cy + rB * s1;
+
+                    // Tapas frontal y trasera
+                    pushTri([cx, cy, fZ], [b0x, b0y, fZ], [b1x, b1y, fZ], nf, nf, nf);
+                    pushTri([cx, cy, bZ], [b1x, b1y, bZ], [b0x, b0y, bZ], nb, nb, nb);
+                    // Pared curva suave
+                    pushQuad(
+                        [o0x, o0y, fIn], [o0x, o0y, bIn],
+                        [o1x, o1y, bIn], [o1x, o1y, fIn],
+                        n0, n0, n1, n1
+                    );
+                    // Biseles frontal y trasero
+                    pushQuad(
+                        [b0x, b0y, fZ], [o0x, o0y, fIn],
+                        [o1x, o1y, fIn], [b1x, b1y, fZ],
+                        bof0, bof0, bof1, bof1
+                    );
+                    pushQuad(
+                        [o0x, o0y, bIn], [b0x, b0y, bZ],
+                        [b1x, b1y, bZ], [o1x, o1y, bIn],
+                        bob0, bob0, bob1, bob1
+                    );
+                }
+            }
+
+            // Construir las letras 3D gruesas:  P  r  o  n  t  o  ...
             const base = -0.62;
             const cap = 0.66;
             const xh = 0.36;
@@ -2764,10 +2809,10 @@
             // o #1 (x: 1.80 -> 2.72)
             addArcRibbon(2.26, (base + xh) * 0.5, 0.46, (xh - base) * 0.5, 0.22, (xh - base) * 0.5 - stroke * 0.92, 0, Math.PI * 2, 34, true);
 
-            // n (x: 2.94 -> 3.82)
+            // n (x: 2.94 -> 3.82) — unión continua sin muesca en la pata derecha
             addBox(2.94, base, 2.94 + stroke, xh);
-            addBox(3.82 - stroke, base, 3.82, -0.02);
-            addArcRibbon(3.38, -0.02, 0.44, xh + 0.02, 0.19, xh + 0.02 - stroke * 0.92, 0, Math.PI, 20, false);
+            addBox(3.82 - stroke, base, 3.82, 0.02);
+            addArcRibbon(3.38, -0.04, 0.44, xh + 0.04, 0.19, xh + 0.04 - stroke * 0.96, 0, Math.PI, 24, false);
 
             // t (x: 3.98 -> 4.62)
             addBox(4.18, base + 0.2, 4.18 + stroke, cap - 0.06);
@@ -2776,6 +2821,13 @@
 
             // o #2 (x: 4.74 -> 5.66)
             addArcRibbon(5.2, (base + xh) * 0.5, 0.46, (xh - base) * 0.5, 0.22, (xh - base) * 0.5 - stroke * 0.92, 0, Math.PI * 2, 34, true);
+
+            // ... (tres puntos suspensivos 3D apoyados en la línea base)
+            const dotR = 0.135;
+            const dotY = base + dotR;
+            addDot(5.96, dotY, dotR, 20);
+            addDot(6.36, dotY, dotR, 20);
+            addDot(6.76, dotY, dotR, 20);
 
             // Centrar la palabra completa exactamente en (0, 0, 0)
             let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -2887,14 +2939,14 @@
                     const dy = -Math.sin(rotX) * 1.5;
                     for (let i = 18; i >= 1; i--) {
                         c2.fillStyle = i > 10 ? '#990606' : '#CC0A0A';
-                        c2.fillText('Pronto', w * 0.5 - dx * i, h * 0.5 + bob - dy * i);
+                        c2.fillText('Pronto...', w * 0.5 - dx * i, h * 0.5 + bob - dy * i);
                     }
                     const grad = c2.createLinearGradient(0, h * 0.2, 0, h * 0.8);
                     grad.addColorStop(0, '#FF4D4D');
                     grad.addColorStop(0.45, '#F21414');
                     grad.addColorStop(1, '#BD0808');
                     c2.fillStyle = grad;
-                    c2.fillText('Pronto', w * 0.5, h * 0.5 + bob);
+                    c2.fillText('Pronto...', w * 0.5, h * 0.5 + bob);
                     requestAnimationFrame(draw2d);
                 }
                 requestAnimationFrame(draw2d);
