@@ -637,7 +637,7 @@
                 padding-bottom: 12px;
             }
             .header-content { max-width: 100%; text-align: center; }
-            .scene-3d { position: relative; top: auto; bottom: auto; left: 50%; transform: translateX(-50%); width: 100vw; height: 290px; margin: 4px 0 10px; }
+            .scene-3d { position: relative; top: auto; bottom: auto; left: 0; transform: none; width: 100vw; flex-shrink: 0; height: 290px; margin: 4px 0 10px; }
             .pronto-stage { height: 220px; }
             .nitrome-title { font-size: 0.6rem; }
             .nitrome-footer { font-size: 0.5rem; }
@@ -792,7 +792,7 @@
 
             // Ángulo inclinado limpio para apreciar la cuadrícula completa y la perturbación de la dona
             let rotX = 0.52;
-            let rotY = DEFAULT_ROT_Y;
+            let rotY = (window.innerWidth || 1200) <= 768 ? 0 : DEFAULT_ROT_Y;
             let velX = 0;
             let velY = 0;
             let isDragging = false;
@@ -828,8 +828,8 @@
                     planeMaxX = Math.max(2.6, ((width - centerX) / safeScale) * 1.45);
                 } else {
                     centerX = width * 0.5;
-                    centerY = height * 0.45;
-                    scale = Math.min(height * 0.44, width * 0.34);
+                    centerY = height * 0.48;
+                    scale = Math.min(height * 0.40, width * 0.30);
                     const safeScale = Math.max(1, scale);
                     const halfSpan = Math.max(3.2, (centerX / safeScale) * 1.48);
                     planeMinX = -halfSpan;
