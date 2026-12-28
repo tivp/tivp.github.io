@@ -145,6 +145,7 @@
     .tb-btn.icon-only { width: 26px; padding: 0; justify-content: center; }
     .tb-btn:disabled { opacity: 0.42; cursor: not-allowed; }
     .tb-btn svg { width: 14px; height: 14px; flex: 0 0 14px; }
+    #btnSyncThreats.is-syncing svg { animation: busySpin 0.75s linear infinite; }
     .tb-sep { width: 1px; height: 16px; align-self: center; background: #464646; margin: 0 2px; flex: 0 0 1px; }
 
     /* Buscador estilo System Informer */
@@ -2346,88 +2347,104 @@
       } catch { return false; }
     }
 
+    const SYNC_SHIELD_SVG = '<svg viewBox="0 0 24 24" fill="#f0c36d"><path d="M12 2L4 5.5v6.1c0 5 3.4 9.6 8 10.9 4.6-1.3 8-5.9 8-10.9V5.5L12 2zm-1.1 13.7L7.5 12.3l1.4-1.4 2 2 4.6-4.6 1.4 1.4-6 6z"/></svg>';
+    const SYNC_SPIN_SVG = '<svg viewBox="0 0 24 24" fill="#f0c36d"><path d="M12 2a10 10 0 1 0 10 10h-2.8A7.2 7.2 0 1 1 12 4.8V2z"/></svg>';
+    function setSyncThreatsLoading(loading) {
+      const btn = $("btnSyncThreats");
+      if (!btn) return;
+      btn.disabled = !!loading;
+      btn.classList.toggle("is-syncing", !!loading);
+      btn.innerHTML = loading ? SYNC_SPIN_SVG : SYNC_SHIELD_SVG;
+      btn.title = loading
+        ? "Actualizando lista online de virus…"
+        : "Actualizar lista online de virus (AssoEchap + MVT + UAD-NG)";
+    }
+
     async function syncOnlineDangerousLists(manual = false) {
-      if ($("btnSyncThreats")) $("btnSyncThreats").disabled = true;
-      if (manual) psInfo("Descargando listas online (AssoEchap + Amnesty MVT + UAD-NG)...");
+      setSyncThreatsLoading(true);
+      try {
+        if (manual) psInfo("Descargando listas online (AssoEchap + Amnesty MVT + UAD-NG)...");
 
-      let sourcesOk = 0;
-      const freshItems = [];
-      const freshUnsafe = [];
+        let sourcesOk = 0;
+        const freshItems = [];
+        const freshUnsafe = [];
 
-      const stalkerPromise = (async () => {
-        try {
-          const [iocTxt, watchTxt] = await Promise.all([
-            fetchTextWithTimeout(ONLINE_FEEDS.stalkerwareIoc, 14000),
-            fetchTextWithTimeout(ONLINE_FEEDS.stalkerwareWatch, 12000).catch(() => "")
-          ]);
-          const a = parseStalkerwareYaml(iocTxt, "stalkerware");
-          const b = watchTxt ? parseStalkerwareYaml(watchTxt, "watchware") : [];
-          if (a.length) { sourcesOk++; freshItems.push(...a, ...b); }
-        } catch {}
-      })();
+        const stalkerPromise = (async () => {
+          try {
+            const [iocTxt, watchTxt] = await Promise.all([
+              fetchTextWithTimeout(ONLINE_FEEDS.stalkerwareIoc, 14000),
+              fetchTextWithTimeout(ONLINE_FEEDS.stalkerwareWatch, 12000).catch(() => "")
+            ]);
+            const a = parseStalkerwareYaml(iocTxt, "stalkerware");
+            const b = watchTxt ? parseStalkerwareYaml(watchTxt, "watchware") : [];
+            if (a.length) { sourcesOk++; freshItems.push(...a, ...b); }
+          } catch {}
+        })();
 
-      const mvtPromise = (async () => {
-        try {
-          const idxYaml = await fetchTextWithTimeout(ONLINE_FEEDS.mvtIndex, 12000);
-          const feeds = parseMvtIndexUrls(idxYaml).slice(0, 18);
-          let gotAny = false;
-          await Promise.all(feeds.map(async f => {
-            try {
-              const stixTxt = await fetchTextWithTimeout(f.url, 10000);
-              const cleanName = f.title.replace(/\s*Indicators of Compromise\s*/i, "").trim();
-              for (const m of stixTxt.matchAll(/app:id\s*=\s*'([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)'/g)) {
-                gotAny = true;
-                freshItems.push({ pkg: m[1], family: cleanName, category: "mvt", source: "Amnesty MVT", desc: `Indicador de spyware dirigido («${cleanName}»).` });
+        const mvtPromise = (async () => {
+          try {
+            const idxYaml = await fetchTextWithTimeout(ONLINE_FEEDS.mvtIndex, 12000);
+            const feeds = parseMvtIndexUrls(idxYaml).slice(0, 18);
+            let gotAny = false;
+            await Promise.all(feeds.map(async f => {
+              try {
+                const stixTxt = await fetchTextWithTimeout(f.url, 10000);
+                const cleanName = f.title.replace(/\s*Indicators of Compromise\s*/i, "").trim();
+                for (const m of stixTxt.matchAll(/app:id\s*=\s*'([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)'/g)) {
+                  gotAny = true;
+                  freshItems.push({ pkg: m[1], family: cleanName, category: "mvt", source: "Amnesty MVT", desc: `Indicador de spyware dirigido («${cleanName}»).` });
+                }
+              } catch {}
+            }));
+            if (gotAny) sourcesOk++;
+          } catch {}
+        })();
+
+        const uadPromise = (async () => {
+          try {
+            const uadRaw = await fetchTextWithTimeout(ONLINE_FEEDS.uadJson, 18000);
+            const uadObj = JSON.parse(uadRaw);
+            const threatRe = /\b(adware|spyware|malware|trojan|stalkerware|bloatware\s+installer|silently\s+install|silent\s+install|appcloud|ironsource|digital\s*turbine|apphub|taboola|glance|airpush|sends?\s+analytics|telemetry|location\s+tracking|advertising|displays?\s+ads|serves?\s+ads|injects?\s+ads|push(?:es)?\s+ads|sponsor(?:ed)?\s+apps?)\b/i;
+            const negRe = /\b(no\s+ads|without\s+ads|not\s+adware|not\s+spyware)\b/i;
+            for (const [pkg, info] of Object.entries(uadObj)) {
+              const desc = String(info?.description || "").replace(/\s+/g, " ").trim();
+              const removal = info?.removal || "";
+              if (desc) uadDescriptionsMap.set(pkg, { removal, list: info?.list || "", desc });
+              if (removal === "Unsafe") { uadUnsafeSet.add(pkg); freshUnsafe.push(pkg); continue; }
+              if (removal === "Recommended" && threatRe.test(desc) && !negRe.test(desc)) {
+                freshItems.push({ pkg, family: `UAD ${info?.list || "Android"}`, category: "adware_installer", source: "UAD-NG", desc: desc.slice(0, 220) });
               }
-            } catch {}
-          }));
-          if (gotAny) sourcesOk++;
-        } catch {}
-      })();
-
-      const uadPromise = (async () => {
-        try {
-          const uadRaw = await fetchTextWithTimeout(ONLINE_FEEDS.uadJson, 18000);
-          const uadObj = JSON.parse(uadRaw);
-          const threatRe = /\b(adware|spyware|malware|trojan|stalkerware|bloatware\s+installer|silently\s+install|silent\s+install|appcloud|ironsource|digital\s*turbine|apphub|taboola|glance|airpush|sends?\s+analytics|telemetry|location\s+tracking|advertising|displays?\s+ads|serves?\s+ads|injects?\s+ads|push(?:es)?\s+ads|sponsor(?:ed)?\s+apps?)\b/i;
-          const negRe = /\b(no\s+ads|without\s+ads|not\s+adware|not\s+spyware)\b/i;
-          for (const [pkg, info] of Object.entries(uadObj)) {
-            const desc = String(info?.description || "").replace(/\s+/g, " ").trim();
-            const removal = info?.removal || "";
-            if (desc) uadDescriptionsMap.set(pkg, { removal, list: info?.list || "", desc });
-            if (removal === "Unsafe") { uadUnsafeSet.add(pkg); freshUnsafe.push(pkg); continue; }
-            if (removal === "Recommended" && threatRe.test(desc) && !negRe.test(desc)) {
-              freshItems.push({ pkg, family: `UAD ${info?.list || "Android"}`, category: "adware_installer", source: "UAD-NG", desc: desc.slice(0, 220) });
             }
-          }
-          sourcesOk++;
-        } catch {}
-      })();
+            sourcesOk++;
+          } catch {}
+        })();
 
-      await Promise.all([stalkerPromise, mvtPromise, uadPromise]);
+        await Promise.all([stalkerPromise, mvtPromise, uadPromise]);
 
-      if (sourcesOk > 0 && freshItems.length > 0) {
-        seedThreatDatabase();
-        for (const it of freshItems) dangerousAppsMap.set(it.pkg, it);
-        onlineSyncMeta = { syncedAt: new Date().toISOString(), sourcesOk, totalOnline: dangerousAppsMap.size, fromCache: false };
-        try {
-          localStorage.setItem(THREAT_CACHE_KEY, JSON.stringify({
-            syncedAt: onlineSyncMeta.syncedAt, sourcesOk,
-            items: [...dangerousAppsMap.values()], unsafe: freshUnsafe.slice(0, 400)
-          }));
-        } catch {}
-        psOk(`Base online sincronizada: ${dangerousAppsMap.size} amenazas (${sourcesOk}/3 fuentes, ${uadUnsafeSet.size} paquetes críticos protegidos).`);
-        if (manual) showAlert(`Base online actualizada: ${dangerousAppsMap.size} firmas peligrosas (${sourcesOk}/3 fuentes).`, "ok");
-      } else if (manual) {
-        psWarn("No se pudo conectar a los repositorios online; se mantiene la base local.");
-        showAlert("Sin acceso a repositorios online; se usa la base local/caché.", "warn");
+        if (sourcesOk > 0 && freshItems.length > 0) {
+          seedThreatDatabase();
+          for (const it of freshItems) dangerousAppsMap.set(it.pkg, it);
+          onlineSyncMeta = { syncedAt: new Date().toISOString(), sourcesOk, totalOnline: dangerousAppsMap.size, fromCache: false };
+          try {
+            localStorage.setItem(THREAT_CACHE_KEY, JSON.stringify({
+              syncedAt: onlineSyncMeta.syncedAt, sourcesOk,
+              items: [...dangerousAppsMap.values()], unsafe: freshUnsafe.slice(0, 400)
+            }));
+          } catch {}
+          psOk(`Base online sincronizada: ${dangerousAppsMap.size} amenazas (${sourcesOk}/3 fuentes, ${uadUnsafeSet.size} paquetes críticos protegidos).`);
+          if (manual) showAlert(`Base online actualizada: ${dangerousAppsMap.size} firmas peligrosas (${sourcesOk}/3 fuentes).`, "ok");
+        } else if (manual) {
+          psWarn("No se pudo conectar a los repositorios online; se mantiene la base local.");
+          showAlert("Sin acceso a repositorios online; se usa la base local/caché.", "warn");
+        }
+
+        if (installedAppsInventory.length) reEvaluateAllInventory();
+        renderActiveView();
+        updateTabCounts();
+        updateStatusBar();
+      } finally {
+        setSyncThreatsLoading(false);
       }
-
-      if ($("btnSyncThreats")) $("btnSyncThreats").disabled = false;
-      if (installedAppsInventory.length) reEvaluateAllInventory();
-      renderActiveView();
-      updateTabCounts();
-      updateStatusBar();
     }
 
     const SUSPICIOUS_PKG_RE = /(?:cleaner|cleanmaster|boost(?:er)?|ramboost|fastcharg|battery\.?saver|superclean|phoneclean|virusclean|adpush|appcloud|taboola|glance|airpush|mobvista|applovin|vungle|cheat|hacktool|modapk|lucky\.?patcher|autoclick|spyware|stalker|keylogger|hiddenapp|rat\.client)/i;
@@ -4639,6 +4656,7 @@
       rows.sort((a, b) => {
         let cmp = 0;
         if (st.col === "name") cmp = a.name.localeCompare(b.name, "es");
+        else if (st.col === "heuristic") cmp = computeVirusTotalScore(a).detections - computeVirusTotalScore(b).detections || a.riskScore - b.riskScore;
         else if (st.col === "vt") cmp = computeVirusTotalScore(a).detections - computeVirusTotalScore(b).detections || a.riskScore - b.riskScore;
         else if (st.col === "hybrid") cmp = computeHybridAnalysisScore(a).score - computeHybridAnalysisScore(b).score || a.riskScore - b.riskScore;
         else if (st.col === "pid") cmp = (a.pid || 0) - (b.pid || 0);
@@ -4666,9 +4684,10 @@
     // =========================================================
     // 9B. COLUMNAS REDIMENSIONABLES Y SELECTOR DE COLUMNAS
     // =========================================================
-    const COL_STORAGE_KEY = "adb_doctor_cols_v5";
+    const COL_STORAGE_KEY = "adb_doctor_cols_v6";
     const APP_COL_DEFS = [
       { id: "name", label: "Nombre", fullName: "Nombre", width: 200, min: 48, align: "left", defaultActive: true, pinned: true },
+      { id: "heuristic", label: "Heurística", fullName: "Heurística local (8 motores)", width: 74, min: 24, align: "right", defaultActive: true },
       { id: "vt", label: "VirusTotal", fullName: "VirusTotal", width: 72, min: 24, align: "right", defaultActive: true },
       { id: "hybrid", label: "Hybrid-Analysis", fullName: "Hybrid-Analysis", width: 96, min: 24, align: "right", defaultActive: true },
       { id: "pid", label: "PID", fullName: "PID", width: 60, min: 24, align: "right", defaultActive: true },
@@ -4754,6 +4773,7 @@
     }
     function appCellTextForMeasure(a, id) {
       if (id === "name") return a.name || a.pkg;
+      if (id === "heuristic") { const h = computeVirusTotalScore(a); return `${h.detections}/${h.total}`; }
       if (id === "vt") { const vt = computeVirusTotalScore(a); return `${vt.detections}/${vt.total}`; }
       if (id === "pid") return a.pid ? String(a.pid) : "";
       if (id === "cpu") return a.cpuPct !== null && a.cpuPct > 0 ? a.cpuPct.toFixed(2) : "";
@@ -4892,6 +4912,7 @@
           const usedTxt = a.runningState === "fg" && a.runningDetail === "screen" ? "En uso ahora" : formatRelativeEs(a.lastUsedTs);
           const tds = cols.map(c => {
             if (c.id === "name") return `<td title="${escHtml(a.name + " — " + a.pkg)}"><div class="name-cell">${siIconHtml(a.pkg, a.name)}<span class="name-text">${escHtml(a.name)}</span></div></td>`;
+            if (c.id === "heuristic") return `<td class="num"><button type="button" class="${vtCls}" data-prop-pkg="${escHtml(a.pkg)}" title="Heurística local de 8 motores · clic para ver detalle">${vt.detections}/${vt.total}</button></td>`;
             if (c.id === "vt") return `<td class="num"><button type="button" class="${vtCls}" data-vt-pkg="${escHtml(a.pkg)}" title="Abrir en VirusTotal (SHA-256)">${vt.detections}/${vt.total}</button></td>`;
             if (c.id === "hybrid") return `<td class="num"><button type="button" class="${haCls}" data-ha-pkg="${escHtml(a.pkg)}" title="Buscar SHA-256 en Hybrid-Analysis (sin 404)">${escHtml(ha.text)}</button></td>`;
             if (c.id === "pid") return `<td class="num">${a.pid || ""}</td>`;
@@ -4970,6 +4991,9 @@
         });
       });
 
+      $("gridBody").querySelectorAll("button[data-prop-pkg]").forEach(b => {
+        b.onclick = e => { e.stopPropagation(); openPropertiesDialog(b.dataset.propPkg); };
+      });
       $("gridBody").querySelectorAll("button[data-vt-pkg]").forEach(b => {
         b.onclick = e => { e.stopPropagation(); openVirusTotalForPkg(b.dataset.vtPkg); };
       });
@@ -5476,6 +5500,7 @@
           <span class="kv-k">Nombre</span><span class="kv-v">${escHtml(app?.name || threat?.family || pkg)}</span>
           <span class="kv-k">Paquete</span><span class="kv-v">${escHtml(pkg)}</span>
           <span class="kv-k">Sirve para</span><span class="kv-v">${escHtml(describeAppPurpose(app || threat || pkg))}</span>
+          <span class="kv-k">Heurística</span><span class="kv-v" style="color:${vt.verdict === "malicious" ? "#ff7b72" : vt.verdict === "suspicious" ? "#e3b341" : "#56d364"}">${vt.detections}/${vt.total} (${escHtml(vt.label)})</span>
           <span class="kv-k">VirusTotal</span><span class="kv-v" style="color:${vt.verdict === "malicious" ? "#ff7b72" : vt.verdict === "suspicious" ? "#e3b341" : "#56d364"}">${vt.detections}/${vt.total} (${escHtml(vt.label)})</span>
           <span class="kv-k">Hybrid-Analysis</span><span class="kv-v" style="color:${ha.verdict === "malicious" ? "#ff7b72" : ha.verdict === "suspicious" ? "#e3b341" : "#56d364"}">${escHtml(ha.text)} (${escHtml(ha.label)})</span>
           ${app ? `
