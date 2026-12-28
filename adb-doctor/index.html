@@ -95,8 +95,8 @@
       cursor: pointer;
       font-size: 12px;
     }
-    .menu-btn:focus-visible:not(:disabled) { outline: none; background: #3d3d3d; color: #fff; }
-    .menu-btn:hover:not(:disabled), .menu-btn.open:not(:disabled) {
+    .menu-btn:focus-visible { outline: none; background: #3d3d3d; color: #fff; }
+    .menu-btn:hover, .menu-btn.open {
       background: #3d3d3d;
       color: #fff;
     }
@@ -143,13 +143,7 @@
     .tb-btn:focus-visible { outline: none; background: #3e3e3e; color: #fff; }
     .tb-btn.active { background: #0f3f63; color: #fff; }
     .tb-btn.icon-only { width: 28px; padding: 0; justify-content: center; }
-    .tb-btn:disabled, .menu-btn:disabled, .si-tab:disabled, .win-btn:disabled {
-      opacity: 0.36;
-      filter: grayscale(1);
-      cursor: not-allowed;
-    }
-    #siWindow.is-disconnected #btnConnect { background: #0f3f63; color: #fff; }
-    #siWindow.is-disconnected #btnConnect:hover { background: #145382; color: #fff; }
+    .tb-btn:disabled { opacity: 0.42; cursor: not-allowed; }
     .tb-btn svg { width: 14px; height: 14px; flex: 0 0 14px; }
     .tb-sep { width: 1px; height: 18px; align-self: center; background: #464646; margin: 0 2px; flex: 0 0 1px; }
 
@@ -167,7 +161,6 @@
       flex: 0 0 auto;
     }
     .tb-search:focus-within { border-color: var(--win-accent); }
-    .tb-search.disabled { opacity: 0.4; filter: grayscale(1); pointer-events: none; }
     .tb-search input {
       flex: 1;
       min-width: 0;
@@ -234,7 +227,7 @@
     .si-tab:focus { outline: none; }
     .si-tab:focus-visible { outline: none; background: #333333; color: #fff; }
     .si-tab:first-child { border-left: 0; }
-    .si-tab:hover:not(:disabled) { background: #333333; color: #fff; }
+    .si-tab:hover { background: #333333; color: #fff; }
     .si-tab.active {
       background: #1e1e1e;
       color: #ffffff;
@@ -1005,7 +998,6 @@
     /* Combobox DNS con latencia a la izquierda y servidor a la derecha */
     .dns-combo { position: relative; flex: 1; min-width: 240px; }
     .dns-combo.disabled { opacity: 0.48; pointer-events: none; }
-    .opt-disconn-banner { background: #2c2415; border-color: #7a5c1d; color: #f0cf86; }
     .dns-trigger {
       width: 100%;
       height: 26px;
@@ -1434,9 +1426,6 @@
       <div id="optFactoryBanner" class="opt-factory-banner hidden">
         <span>Valores de fábrica (Android vanilla) seleccionados en todos los desplegables. Pulsa «Guardar cambios» para aplicarlos.</span>
         <button type="button" class="win-btn sm" id="btnOptFactoryClear">Limpiar</button>
-      </div>
-      <div id="optDisconnectedBanner" class="opt-factory-banner opt-disconn-banner hidden">
-        <span>No hay ningún dispositivo conectado. Conecta un teléfono por USB para leer y aplicar ajustes.</span>
       </div>
       <div class="opt-group">
         <div class="opt-group-head">
@@ -3621,69 +3610,12 @@
         : "Monitor de Sistema";
     }
 
-    function syncDisconnectedUi() {
-      const off = !deviceConnected;
-      const win = $("siWindow");
-      if (win && win.classList) win.classList.toggle("is-disconnected", off);
-      if ($("btnConnect")) $("btnConnect").disabled = false;
-      const tbIds = [
-        "btnRefresh", "btnOptions", "btnSysInfo", "btnToggleSysProc",
-        "btnToggleDisabled", "btnChooseCols", "btnBackupApk", "btnRestoreApk",
-        "btnTestNotify", "btnSyncThreats"
-      ];
-      for (const id of tbIds) if ($(id)) $(id).disabled = off;
-
-      document.querySelectorAll("#siTabs .si-tab").forEach(btn => {
-        btn.disabled = off && btn.dataset?.tab !== "threats";
-      });
-      const searchOff = off && activeTab !== "threats";
-      const searchWrap = document.querySelector(".tb-search");
-      if (searchWrap && searchWrap.classList) searchWrap.classList.toggle("disabled", searchOff);
-      for (const id of ["searchInput", "btnSearchCase", "btnSearchSusp", "btnSearchClear"]) {
-        if ($(id)) $(id).disabled = searchOff;
-      }
-      document.querySelectorAll('#siMenuBar .menu-btn[data-menu="actions"]').forEach(btn => {
-        btn.disabled = off;
-      });
-
-      if ($("optDisconnectedBanner")) $("optDisconnectedBanner").classList.toggle("hidden", !off);
-      const optIds = [
-        "btnOptFactory", "btnOptFactoryClear", "btnMeasureDns", "btnToggleAnim",
-        "btnToggleScreen", "btnToggleHidden", "btnToggleMaint", "btnOpenNavSettings",
-        "btnOpenAssistSettings", "btnDiagHomeBtn", "btnCopyCmd", "btnOptRevert", "btnOptApply",
-        "chkDns", "chkBackupApkBeforeRemove", "chkShowSystemApps", "selTaskInterval", "inpNextDnsId"
-      ];
-      for (const id of optIds) if ($(id)) $(id).disabled = off;
-      if ($("dnsCombo") && $("dnsCombo").classList) {
-        $("dnsCombo").classList.toggle("disabled", off || !($("chkDns") && $("chkDns").checked));
-      }
-      if (off) closeDnsMenu();
-      for (const lid of ["animList", "screenList", "hiddenList", "maintList"]) {
-        const container = $(lid);
-        if (!container) continue;
-        container.querySelectorAll("input, select").forEach(el => {
-          if (off) {
-            el.disabled = true;
-          } else if (el.tagName === "INPUT") {
-            el.disabled = false;
-          } else {
-            const ds = el.dataset || {};
-            if (ds.animSel !== undefined) el.disabled = !ANIMATIONS[+ds.animSel]?.checked;
-            else if (ds.screenSel !== undefined) el.disabled = !SCREEN_SETTINGS[+ds.screenSel]?.checked;
-            else if (ds.hiddenSel !== undefined) el.disabled = !HIDDEN_SETTINGS[+ds.hiddenSel]?.checked;
-            else el.disabled = false;
-          }
-        });
-      }
-    }
-
     function setConnected(on, busy = false) {
       deviceConnected = on; isBusyNow = busy;
       $("btnConnectLbl").textContent = on ? "Desconectar" : "Conectar USB";
       $("btnConnect").title = on ? "Desconectar teléfono USB" : "Conectar teléfono Android por USB";
       updateDeviceHeaderTag();
       if (!on) stopLiveLoop(false);
-      syncDisconnectedUi();
       updateStatusBar();
       updateEmptyState();
     }
@@ -5071,44 +5003,43 @@
           { label: deviceConnected ? "Reconectar por USB" : "Conectar por USB…", action: () => connectDeviceInteractive() },
           { label: "Desconectar", disabled: !deviceConnected, action: async () => { stopLiveLoop(false); await adb.close(); setConnected(false); showAlert("Desconectado."); } },
           "---",
-          { label: "Respaldar APK seleccionado (.zip)", disabled: !deviceConnected || !selectedPkgs.size, action: async () => { if (!deviceConnected && !(await connectDeviceInteractive())) return; setBusy(true); try { await backupSelectedApksToZip([...selectedPkgs]); } finally { setBusy(false); } } },
-          { label: "Restaurar APKs desde .zip…", disabled: !deviceConnected, action: () => $("fileRestoreApkZip").click() },
+          { label: "Respaldar APK seleccionado (.zip)", disabled: !selectedPkgs.size, action: async () => { if (!deviceConnected && !(await connectDeviceInteractive())) return; setBusy(true); try { await backupSelectedApksToZip([...selectedPkgs]); } finally { setBusy(false); } } },
+          { label: "Restaurar APKs desde .zip…", action: () => $("fileRestoreApkZip").click() },
           "---",
           { label: "Probar aviso web + vibración en móvil", disabled: !deviceConnected, action: () => testPhoneNotify() },
           { label: "Apagar Depuración USB en el teléfono", danger: true, disabled: !deviceConnected, action: () => disableUsbDebugging() }
         ],
         view: [
-          { label: "Información del sistema", shortcut: "Ctrl+I", disabled: !deviceConnected, action: () => openSysInfoDialog() },
+          { label: "Información del sistema", shortcut: "Ctrl+I", action: () => openSysInfoDialog() },
           "---",
-          { label: "Mostrar procesos del sistema", mark: showSystemInProcesses ? "✓" : "", disabled: !deviceConnected, action: () => toggleSysProc() },
-          { label: "Mostrar apps desactivadas", mark: showDisabledApps ? "✓" : "", disabled: !deviceConnected, action: () => toggleDisabledApps() },
-          { label: "Solo sospechosas / fuera de Play Store", mark: searchOnlySuspicious ? "✓" : "", disabled: !deviceConnected && activeTab !== "threats", action: () => { searchOnlySuspicious = !searchOnlySuspicious; $("btnSearchSusp").classList.toggle("active", searchOnlySuspicious); renderGrid(); } },
+          { label: "Mostrar procesos del sistema", mark: showSystemInProcesses ? "✓" : "", action: () => toggleSysProc() },
+          { label: "Mostrar apps desactivadas", mark: showDisabledApps ? "✓" : "", action: () => toggleDisabledApps() },
+          { label: "Solo sospechosas / fuera de Play Store", mark: searchOnlySuspicious ? "✓" : "", action: () => { searchOnlySuspicious = !searchOnlySuspicious; $("btnSearchSusp").classList.toggle("active", searchOnlySuspicious); renderGrid(); } },
           { label: "Borde superior pintado en pestañas", mark: tabTopAccentEnabled ? "✓" : "", action: () => toggleTabTopAccent() },
-          { label: "Elegir columnas…", disabled: !deviceConnected && activeTab !== "threats", action: () => openChooseColumnsDialog(colGroupForTab(activeTab)) },
+          { label: "Elegir columnas…", action: () => openChooseColumnsDialog(colGroupForTab(activeTab)) },
           "---",
-          { label: "Actualizar", shortcut: "F5", disabled: !deviceConnected, action: () => refreshAllNow() },
+          { label: "Actualizar", shortcut: "F5", action: () => refreshAllNow() },
           {
             label: "Intervalo de actualización",
-            disabled: !deviceConnected,
             submenu: REFRESH_INTERVALS.map(opt => ({
               label: opt.label,
               mark: refreshIntervalMs === opt.ms ? "•" : "",
               action: () => setRefreshInterval(opt.ms)
             }))
           },
-          { label: "Actualizar automáticamente", shortcut: "F6", mark: autoRefreshEnabled ? "✓" : "", disabled: !deviceConnected, action: () => toggleAutoRefresh() },
+          { label: "Actualizar automáticamente", shortcut: "F6", mark: autoRefreshEnabled ? "✓" : "", action: () => toggleAutoRefresh() },
           "---",
           { label: "Leyenda de colores…", action: () => $("helpDialog").showModal() }
         ],
         tools: [
-          { label: "Información del sistema…", disabled: !deviceConnected, action: () => openSysInfoDialog() },
-          { label: "Opciones y ajustes rápidos…", disabled: !deviceConnected, action: () => openOptionsDialog() },
+          { label: "Información del sistema…", action: () => openSysInfoDialog() },
+          { label: "Opciones y ajustes rápidos…", action: () => openOptionsDialog() },
           "---",
-          { label: "Actualizar base online de virus", disabled: !deviceConnected, action: () => syncOnlineDangerousLists(true) },
+          { label: "Actualizar base online de virus", action: () => syncOnlineDangerousLists(true) },
           { label: "Exportar respaldo JSON…", action: () => exportBackupJson() },
           { label: "Importar respaldo JSON…", action: () => $("fileImportJson").click() },
           "---",
-          { label: "Copiar comando ADB (Opciones)", disabled: !deviceConnected, action: () => copyOptionsAdbCmd() },
+          { label: "Copiar comando ADB (Opciones)", action: () => copyOptionsAdbCmd() },
           { label: "Limpiar registro", action: () => { $("psConsole").innerHTML = ""; psInfo("Registro limpiado."); } }
         ],
         actions: appActionMenuItems([...selectedPkgs]),
@@ -5348,13 +5279,12 @@
     }
 
     function renderOptionsLists() {
-      const off = !deviceConnected;
       renderDnsCombo();
       $("inpNextDnsId").classList.toggle("hidden", selectedDnsId !== "nextdns");
       $("animList").innerHTML = ANIMATIONS.map((a, i) => `
         <div class="opt-row" style="align-items:center;justify-content:space-between;">
-          <label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" data-anim="${i}" autocomplete="off" ${a.checked ? "checked" : ""} ${off ? "disabled" : ""}><span>${escHtml(a.name)}</span></label>
-          <select class="win-select" data-anim-sel="${i}" autocomplete="off" ${!off && a.checked ? "" : "disabled"}>
+          <label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" data-anim="${i}" autocomplete="off" ${a.checked ? "checked" : ""}><span>${escHtml(a.name)}</span></label>
+          <select class="win-select" data-anim-sel="${i}" autocomplete="off" ${a.checked ? "" : "disabled"}>
             <option value="0.5" ${a.value === "0.5" ? "selected" : ""}>0,5× Rápidas</option>
             <option value="0" ${a.value === "0" ? "selected" : ""}>0× Sin animaciones</option>
             <option value="1.0" ${a.value === "1.0" ? "selected" : ""}>1,0× Fábrica</option>
@@ -5362,21 +5292,20 @@
         </div>`).join("");
       const renderToggleRow = (item, i, kind) => `
         <div class="opt-row" style="align-items:center;justify-content:space-between;">
-          <label style="display:flex;align-items:flex-start;gap:8px;min-width:0;flex:1;"><input type="checkbox" data-${kind}="${i}" autocomplete="off" ${item.checked ? "checked" : ""} ${off ? "disabled" : ""}><span>${escHtml(item.name)}<small>${escHtml(item.desc)}</small></span></label>
-          <select class="win-select" data-${kind}-sel="${i}" autocomplete="off" ${!off && item.checked ? "" : "disabled"}>${item.options.map(o => `<option value="${escHtml(o.v)}" ${item.value === o.v ? "selected" : ""}>${escHtml(o.label)}</option>`).join("")}</select>
+          <label style="display:flex;align-items:flex-start;gap:8px;min-width:0;flex:1;"><input type="checkbox" data-${kind}="${i}" autocomplete="off" ${item.checked ? "checked" : ""}><span>${escHtml(item.name)}<small>${escHtml(item.desc)}</small></span></label>
+          <select class="win-select" data-${kind}-sel="${i}" autocomplete="off" ${item.checked ? "" : "disabled"}>${item.options.map(o => `<option value="${escHtml(o.v)}" ${item.value === o.v ? "selected" : ""}>${escHtml(o.label)}</option>`).join("")}</select>
         </div>`;
       $("screenList").innerHTML = SCREEN_SETTINGS.map((s, i) => renderToggleRow(s, i, "screen")).join("");
       $("hiddenList").innerHTML = HIDDEN_SETTINGS.map((h, i) => renderToggleRow(h, i, "hidden")).join("");
-      $("maintList").innerHTML = MAINT_TASKS.map((m, i) => `<label class="opt-row"><input type="checkbox" data-maint="${i}" autocomplete="off" ${m.checked ? "checked" : ""} ${off ? "disabled" : ""}><span>${escHtml(m.name)}<small>${escHtml(m.desc)}</small></span></label>`).join("");
+      $("maintList").innerHTML = MAINT_TASKS.map((m, i) => `<label class="opt-row"><input type="checkbox" data-maint="${i}" autocomplete="off" ${m.checked ? "checked" : ""}><span>${escHtml(m.name)}<small>${escHtml(m.desc)}</small></span></label>`).join("");
 
-      $("animList").querySelectorAll("input[data-anim]").forEach(cb => { cb.onchange = () => { const i = +cb.dataset.anim; ANIMATIONS[i].checked = cb.checked; $("animList").querySelector(`select[data-anim-sel="${i}"]`).disabled = !cb.checked || !deviceConnected; updateOptionsStatus(); }; });
+      $("animList").querySelectorAll("input[data-anim]").forEach(cb => { cb.onchange = () => { const i = +cb.dataset.anim; ANIMATIONS[i].checked = cb.checked; $("animList").querySelector(`select[data-anim-sel="${i}"]`).disabled = !cb.checked; updateOptionsStatus(); }; });
       $("animList").querySelectorAll("select[data-anim-sel]").forEach(s => { s.onchange = () => { ANIMATIONS[+s.dataset.animSel].value = s.value; updateOptionsStatus(); }; });
-      $("screenList").querySelectorAll("input[data-screen]").forEach(cb => { cb.onchange = () => { const i = +cb.dataset.screen; SCREEN_SETTINGS[i].checked = cb.checked; $("screenList").querySelector(`select[data-screen-sel="${i}"]`).disabled = !cb.checked || !deviceConnected; updateOptionsStatus(); }; });
+      $("screenList").querySelectorAll("input[data-screen]").forEach(cb => { cb.onchange = () => { const i = +cb.dataset.screen; SCREEN_SETTINGS[i].checked = cb.checked; $("screenList").querySelector(`select[data-screen-sel="${i}"]`).disabled = !cb.checked; updateOptionsStatus(); }; });
       $("screenList").querySelectorAll("select[data-screen-sel]").forEach(s => { s.onchange = () => { SCREEN_SETTINGS[+s.dataset.screenSel].value = s.value; updateOptionsStatus(); }; });
-      $("hiddenList").querySelectorAll("input[data-hidden]").forEach(cb => { cb.onchange = () => { const i = +cb.dataset.hidden; HIDDEN_SETTINGS[i].checked = cb.checked; $("hiddenList").querySelector(`select[data-hidden-sel="${i}"]`).disabled = !cb.checked || !deviceConnected; updateOptionsStatus(); }; });
+      $("hiddenList").querySelectorAll("input[data-hidden]").forEach(cb => { cb.onchange = () => { const i = +cb.dataset.hidden; HIDDEN_SETTINGS[i].checked = cb.checked; $("hiddenList").querySelector(`select[data-hidden-sel="${i}"]`).disabled = !cb.checked; updateOptionsStatus(); }; });
       $("hiddenList").querySelectorAll("select[data-hidden-sel]").forEach(s => { s.onchange = () => { HIDDEN_SETTINGS[+s.dataset.hiddenSel].value = s.value; updateOptionsStatus(); }; });
       $("maintList").querySelectorAll("input[data-maint]").forEach(cb => { cb.onchange = () => { MAINT_TASKS[+cb.dataset.maint].checked = cb.checked; updateOptionsStatus(); }; });
-      syncDisconnectedUi();
       updateOptionsStatus();
     }
     function applyDeviceOptionsSnapshot(raw) {
@@ -5518,7 +5447,6 @@
     }
     function openOptionsDialog() {
       renderOptionsLists();
-      syncDisconnectedUi();
       $("optionsDialog").showModal();
       if (deviceConnected) syncOptionsFromDevice();
       if (DNS_OPTIONS.some(o => o.host && (o.ms === null || o.ms === "err"))) measureDnsLatencies();
@@ -5710,7 +5638,6 @@
     function switchTab(tab) {
       activeTab = tab;
       document.querySelectorAll(".si-tab").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
-      syncDisconnectedUi();
       renderActiveView();
     }
     document.querySelectorAll(".si-tab").forEach(b => { b.onclick = () => switchTab(b.dataset.tab); });
@@ -5873,7 +5800,6 @@
     loadCachedOnlineThreats();
     renderOptionsLists();
     enforceAllCheckboxesUnselected();
-    syncDisconnectedUi();
     syncTabTopAccentUi();
     if ($("selTaskInterval")) $("selTaskInterval").value = String(refreshIntervalMs);
     updateDeviceHeaderTag();
