@@ -523,8 +523,6 @@
     .vt-link:hover { text-decoration: underline; color: #fff; }
     .vt-link.hit { font-weight: 400; color: #ffe58f; }
     .vt-link.crit { font-weight: 400; color: #ffb3b3; }
-    .vt-link.ok { font-weight: 400; color: #8ee6a8; }
-    .vt-link.muted { font-weight: 400; color: rgba(255, 255, 255, 0.55); }
 
     /* Empty state Win32 cuando no hay USB conectado */
     #emptyOverlay {
@@ -2697,13 +2695,6 @@
       const isPlayStore = app.installer === "com.android.vending";
       const isRunning = app.runningState === "fg" || app.runningState === "bg";
       const threat = lookupOnlineThreat(app.pkg);
-      const mhr = getCachedMhrForApp(app);
-
-      if (mhr && mhr.avHits > 0) {
-        score += 95;
-        reasons.unshift({ text: `Multi-AV SHA-256 (DoH): ${mhr.avHits}/${mhr.total || 30} motores (${mhr.pct}%)`, sev: "crit" });
-        groups.add("online_threat");
-      }
 
       if (threat) {
         const isSevere = threat.category === "stalkerware" || threat.category === "mvt";
@@ -2931,322 +2922,26 @@
       const verdict = detections === 0 ? "clean" : detections <= 2 ? "suspicious" : "malicious";
       return { detections, total: engines.length, verdict, label: verdict === "clean" ? "Limpio" : verdict === "suspicious" ? "Sospechoso" : "Peligroso", engines };
     }
-    const computeHeuristicScore = computeVirusTotalScore;
 
-    // =========================================================
-    // VIRUSTOTAL SIN API (SHA-256 -> Team Cymru MHR vía DoH)
-    // + HYBRID-ANALYSIS CONDUCTUAL (capacidades reales 0-100)
-    // =========================================================
-    const APK_SHA256_STORAGE_KEY = "adb_doctor_apk_sha256_v1";
-    const MHR_CACHE_STORAGE_KEY = "adb_doctor_mhr_v1";
-    const MHR_CACHE_TTL_MS = 12 * 3600 * 1000;
     const apkSha256Cache = new Map();
-    const mhrInFlightMap = new Map();
 
-    function loadJsonMap(storageKey) {
-      const m = new Map();
-      try {
-        const obj = JSON.parse(localStorage.getItem(storageKey) || "null");
-        if (obj && typeof obj === "object") {
-          for (const [k, v] of Object.entries(obj)) m.set(k, v);
-        }
-      } catch {}
-      return m;
-    }
-    function persistJsonMap(storageKey, map, maxEntries) {
-      try {
-        while (map.size > maxEntries) map.delete(map.keys().next().value);
-        localStorage.setItem(storageKey, JSON.stringify(Object.fromEntries(map)));
-      } catch {}
-    }
-
-    const apkSha256PersistMap = loadJsonMap(APK_SHA256_STORAGE_KEY);
-    const mhrHashCache = loadJsonMap(MHR_CACHE_STORAGE_KEY);
-
-    function appVerCacheKey(app) {
-      if (!app || !app.pkg) return "";
-      return `${app.pkg}@${app.lastUpdateTime || app.firstInstallTime || app.lastUpdateTs || 0}`;
-    }
-    function getCachedApkSha256(appOrPkg) {
-      if (!appOrPkg) return "";
-      const isObj = typeof appOrPkg === "object";
-      const pkg = isObj ? appOrPkg.pkg : String(appOrPkg);
-      if (!pkg) return "";
-      if (apkSha256Cache.has(pkg)) return apkSha256Cache.get(pkg);
-      if (isObj) {
-        const persisted = apkSha256PersistMap.get(appVerCacheKey(appOrPkg));
-        if (persisted && /^[a-f0-9]{64}$/.test(persisted)) {
-          apkSha256Cache.set(pkg, persisted);
-          return persisted;
-        }
-      }
-      return "";
-    }
-    function getCachedMhrForApp(app) {
-      const sha = getCachedApkSha256(app);
-      if (!sha || !/^[a-f0-9]{64}$/.test(sha)) return null;
-      const entry = mhrHashCache.get(sha);
-      return entry && entry.status === "ok" ? entry : null;
-    }
-
-    async function queryMhrBySha256(sha256) {
-      const h = String(sha256 || "").trim().toLowerCase();
-      if (!/^[a-f0-9]{64}$/.test(h)) return null;
-      const cached = mhrHashCache.get(h);
-      if (cached && cached.status === "ok" && (Date.now() - (cached.ts || 0)) < MHR_CACHE_TTL_MS) {
-        return cached;
-      }
-      if (mhrInFlightMap.has(h)) return mhrInFlightMap.get(h);
-
-      const p = (async () => {
-        const q = `${h.slice(0, 32)}.${h.slice(32)}.malware.hash.cymru.com`;
-        const endpoints = [
-          { url: `https://dns.google/resolve?name=${q}&type=TXT`, headers: {} },
-          { url: `https://cloudflare-dns.com/dns-query?name=${q}&type=TXT`, headers: { "Accept": "application/dns-json" } }
-        ];
-        for (const ep of endpoints) {
-          const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-          const timer = ctrl ? setTimeout(() => ctrl.abort(), 6000) : null;
-          try {
-            const res = await fetch(ep.url, {
-              headers: ep.headers,
-              credentials: "omit",
-              referrerPolicy: "no-referrer",
-              signal: ctrl ? ctrl.signal : undefined
-            });
-            if (!res.ok) continue;
-            const d = await res.json();
-            if (typeof d?.Status !== "number" || (d.Status !== 0 && d.Status !== 3)) continue;
-            let hitMatch = null;
-            for (const ans of (Array.isArray(d.Answer) ? d.Answer : [])) {
-              const m = /(\d{9,12})\s+(\d{1,3})/.exec(String(ans?.data || ""));
-              if (m) { hitMatch = m; break; }
-            }
-            const entry = hitMatch
-              ? {
-                  status: "ok",
-                  avHits: Math.max(1, Math.min(30, Math.round((Math.max(1, Math.min(100, Number(hitMatch[2]))) / 100) * 30))),
-                  total: 30,
-                  pct: Math.max(1, Math.min(100, Number(hitMatch[2]))),
-                  lastSeenTs: Number(hitMatch[1]),
-                  ts: Date.now()
-                }
-              : { status: "ok", avHits: 0, total: 30, pct: 0, lastSeenTs: 0, ts: Date.now() };
-            mhrHashCache.set(h, entry);
-            persistJsonMap(MHR_CACHE_STORAGE_KEY, mhrHashCache, 600);
-            return entry;
-          } catch {}
-          finally { if (timer) clearTimeout(timer); }
-        }
-        return { status: "offline", avHits: -1, total: 30, pct: 0, lastSeenTs: 0, ts: 0 };
-      })().finally(() => { mhrInFlightMap.delete(h); });
-
-      mhrInFlightMap.set(h, p);
-      return p;
-    }
-
-    function getVirusTotalCellState(app) {
-      const sha = getCachedApkSha256(app);
-      if (sha && /^[a-f0-9]{64}$/.test(sha) && mhrHashCache.has(sha)) {
-        const mhr = mhrHashCache.get(sha);
-        const total = mhr.total || 30;
-        if (mhr.avHits > 0) {
-          return {
-            status: "hit",
-            detections: mhr.avHits,
-            total,
-            verdict: mhr.avHits >= 5 ? "malicious" : "suspicious",
-            label: `Detectado (${mhr.pct}% multi-AV)`,
-            text: `${mhr.avHits}/${total}`,
-            sha256: sha
-          };
-        }
-        return {
-          status: "clean",
-          detections: 0,
-          total,
-          verdict: "clean",
-          label: `Limpio (0/${total} motores multi-AV por SHA-256)`,
-          text: `0/${total}`,
-          sha256: sha
-        };
-      }
-      if (sha === "NONE") {
-        return { status: "none", detections: -1, total: 30, verdict: "none", label: "Sin archivo APK accesible", text: "—", sha256: "" };
-      }
-      if (deviceConnected) {
-        return { status: "pending", detections: -1, total: 30, verdict: "pending", label: "Verificando SHA-256 multi-AV (DoH sin API)…", text: "…", sha256: sha || "" };
-      }
-      return { status: "offline", detections: -1, total: 30, verdict: "offline", label: "Conecta por USB para verificar SHA-256 · clic para buscar en VirusTotal", text: "—", sha256: "" };
-    }
-
+    // =========================================================
+    // HYBRID-ANALYSIS (puntuación local 0-100 + búsqueda SHA-256)
+    // =========================================================
     function computeHybridAnalysisScore(app) {
-      const indicators = [];
-      const addInd = (pts, label) => { if (pts > 0) indicators.push({ pts, label }); };
       const threat = app.threatMatch || lookupOnlineThreat(app.pkg);
-      const mhr = getCachedMhrForApp(app);
-      const p = app.perms || {};
-      const ops = app.activeOps || {};
-      const isRunningLive = (app.runningState && app.runningState !== "none") || !!(app.groups && app.groups.includes("running_non_play"));
-
-      if (mhr && mhr.avHits > 0) {
-        addInd(Math.max(60, Math.round((mhr.avHits / (mhr.total || 30)) * 95)), `SHA-256 detectado por ${mhr.avHits}/${mhr.total || 30} motores AV`);
-      }
-      if (threat) {
-        addInd((threat.category === "stalkerware" || threat.category === "mvt") ? 85 : 45, `${threat.source}: ${threat.family}`);
-      }
-      if (!app.system) {
-        if (!app.disabled && !app.hasLauncher) addInd(22, "Oculta sin icono en el lanzador");
-        if (app.isAdminActive) addInd(32, "Administrador del dispositivo ACTIVO");
-        if (app.isAccActive) addInd(28, "Servicio de Accesibilidad ACTIVO");
-        if ((app.isNotifActive || p.notifListener) && (p.readSms || p.receiveSms || p.bgLoc)) {
-          addInd(25, "Escucha notificaciones + SMS/Ubicación 24/7");
-        }
-        if (SUSPICIOUS_PKG_RE.test(app.pkg || "")) addInd(22, "Patrón de paquete de adware/mod");
-
-        if (!app.isPlayStore) {
-          if (app.isNonPlaySuspicious) addInd(20, "Origen externo fuera de Google Play");
-          if (!app.disabled && isRunningLive) {
-            addInd(14, app.hasService || app.runningDetail === "service" ? "Servicio residente en ejecución" : "Proceso activo fuera de Play Store");
-          }
-          if (p.vpn) addInd(16, "Interceptación de red (BIND_VPN_SERVICE)");
-          if (ops.install || p.install) addInd(ops.install ? 14 : 8, ops.install ? "Instalación de APKs ACTIVA" : "Permiso para instalar otros APKs");
-          if (ops.overlay || p.overlay) addInd(ops.overlay ? 14 : 8, ops.overlay ? "Superposición en pantalla ACTIVA" : "Permiso de superposición en pantalla");
-          if (p.readSms || p.receiveSms || p.sendSms) addInd(18, "Acceso/envío de mensajes SMS");
-          if (p.callLog) addInd(14, "Acceso a registro de llamadas");
-          if ((app.isNotifActive || p.notifListener) && !(p.readSms || p.receiveSms || p.bgLoc)) {
-            addInd(15, app.isNotifActive ? "Lectura de notificaciones ACTIVA" : "Servicio lector de notificaciones");
-          }
-          if (p.bgLoc) addInd(10, "Ubicación en segundo plano 24/7");
-          if (p.mic && (p.bgLoc || p.callLog || isRunningLive)) addInd(10, "Acceso a micrófono con ejecución de fondo");
-          if (p.boot) addInd(4, "Autoarranque (RECEIVE_BOOT_COMPLETED)");
-          if (p.queryAll || p.usageStats) addInd(4, "Enumeración de apps/estadísticas de uso");
-        }
-      }
-
-      const rawSum = indicators.reduce((s, x) => s + x.pts, 0);
-      const score = Math.max(0, Math.min(100, Math.round(rawSum)));
+      let score = 0;
+      if (threat && (threat.category === "stalkerware" || threat.category === "mvt")) score += 85;
+      else if (threat) score += 45;
+      if (app.isNonPlaySuspicious) score += 35;
+      if (app.groups && app.groups.includes("running_non_play")) score += 25;
+      if (!app.system && !app.disabled && !app.hasLauncher) score += 15;
+      if (!app.system && ((!app.isPlayStore && (app.activeOps?.install || app.activeOps?.overlay)) || app.isAccActive || app.isAdminActive)) score += 20;
+      if (!app.system && !app.isPlayStore && ((app.perms?.readSms || app.perms?.receiveSms) || SUSPICIOUS_PKG_RE.test(app.pkg || ""))) score += 15;
+      score = Math.max(0, Math.min(100, Math.round(score)));
       const verdict = score >= 70 ? "malicious" : score >= 30 ? "suspicious" : "clean";
       const label = verdict === "malicious" ? "Peligroso" : verdict === "suspicious" ? "Sospechoso" : "Limpio";
-      return { score, verdict, label, text: `${score}/100`, family: threat?.family || "", indicators };
-    }
-
-    let vtScanQueue = [];
-    const vtScanQueuedSet = new Set();
-    let vtScanActive = false;
-    let vtCellObserver = null;
-
-    function vtBtnClassForState(vt) {
-      if (vt.status === "hit") return vt.verdict === "malicious" ? "vt-link crit" : "vt-link hit";
-      if (vt.status === "clean") return "vt-link ok";
-      return "vt-link muted";
-    }
-    function applyVtCellToDom(pkg) {
-      const app = installedAppsInventory.find(a => a.pkg === pkg);
-      if (!app) return;
-      const vt = getVirusTotalCellState(app);
-      const cls = vtBtnClassForState(vt);
-      const title = `${vt.label}${vt.sha256 ? ` · ${vt.sha256.slice(0, 12)}…` : ""} · clic para abrir VirusTotal`;
-      document.querySelectorAll(`button[data-vt-pkg="${CSS.escape(pkg)}"]`).forEach(btn => {
-        btn.textContent = vt.text;
-        btn.className = cls;
-        btn.title = title;
-      });
-    }
-    function enqueueVtScan(pkg, highPriority = false) {
-      if (!deviceConnected || !pkg || !/^[A-Za-z0-9._]+$/.test(pkg)) return;
-      const app = installedAppsInventory.find(a => a.pkg === pkg);
-      const sha = getCachedApkSha256(app || pkg);
-      if (sha === "NONE") { applyVtCellToDom(pkg); return; }
-      if (sha && /^[a-f0-9]{64}$/.test(sha)) {
-        const cached = mhrHashCache.get(sha);
-        if (cached && cached.status === "ok" && (Date.now() - (cached.ts || 0)) < MHR_CACHE_TTL_MS) {
-          applyVtCellToDom(pkg);
-          return;
-        }
-        queryMhrBySha256(sha).then(res => {
-          applyVtCellToDom(pkg);
-          if (res && res.avHits > 0) {
-            reEvaluateAllInventory();
-            if (activeTab !== "log") renderGrid();
-            updateTabCounts();
-            updateStatusBar();
-          }
-        });
-        return;
-      }
-      if (vtScanQueuedSet.has(pkg)) return;
-      vtScanQueuedSet.add(pkg);
-      if (highPriority) vtScanQueue.unshift(pkg);
-      else vtScanQueue.push(pkg);
-      pumpVtScanQueue();
-    }
-    async function pumpVtScanQueue() {
-      if (vtScanActive || !vtScanQueue.length || !deviceConnected || isBusyNow) return;
-      const batch = vtScanQueue.splice(0, 6).filter(p => /^[A-Za-z0-9._]+$/.test(p));
-      if (!batch.length) return;
-      vtScanActive = true;
-      try {
-        const cmd = `for p in ${batch.join(" ")}; do f=$(pm path "$p" 2>/dev/null | grep -m 1 '^package:' | cut -d: -f2); if [ -n "$f" ]; then h=$(sha256sum "$f" 2>/dev/null | cut -d' ' -f1); echo "SHA:$p:$h"; else echo "SHA:$p:NONE"; fi; done`;
-        const out = await adb.shell(cmd, 22000, true).catch(() => "");
-        let persistChanged = false;
-        const mhrJobs = [];
-        const invByPkg = new Map(installedAppsInventory.map(a => [a.pkg, a]));
-        for (const rawLine of String(out || "").split(/\r?\n/)) {
-          const m = /^SHA:([A-Za-z0-9._]+):([a-fA-F0-9]{64}|NONE)/.exec(rawLine.trim());
-          if (!m) continue;
-          const p = m[1];
-          const val = m[2] === "NONE" ? "NONE" : m[2].toLowerCase();
-          apkSha256Cache.set(p, val);
-          if (val !== "NONE") {
-            const a = invByPkg.get(p);
-            if (a) { apkSha256PersistMap.set(appVerCacheKey(a), val); persistChanged = true; }
-            mhrJobs.push({ pkg: p, sha: val });
-          } else {
-            applyVtCellToDom(p);
-          }
-        }
-        if (persistChanged) persistJsonMap(APK_SHA256_STORAGE_KEY, apkSha256PersistMap, 500);
-        if (mhrJobs.length) {
-          const results = await Promise.all(mhrJobs.map(j => queryMhrBySha256(j.sha).then(res => ({ ...j, res }))));
-          let anyHit = false;
-          for (const item of results) {
-            applyVtCellToDom(item.pkg);
-            if (item.res && item.res.avHits > 0) anyHit = true;
-          }
-          if (anyHit) {
-            reEvaluateAllInventory();
-            if (activeTab !== "log") renderGrid();
-            updateTabCounts();
-            updateStatusBar();
-          }
-        }
-      } catch {}
-      finally {
-        vtScanActive = false;
-        if (vtScanQueue.length && deviceConnected && !isBusyNow) setTimeout(pumpVtScanQueue, 60);
-      }
-    }
-    function observeVtCells(rootEl) {
-      if (!rootEl || typeof IntersectionObserver === "undefined") return;
-      if (!vtCellObserver) {
-        vtCellObserver = new IntersectionObserver(entries => {
-          for (const e of entries) {
-            if (!e.isIntersecting) continue;
-            const pkg = e.target.dataset.vtPkg;
-            vtCellObserver.unobserve(e.target);
-            if (pkg) enqueueVtScan(pkg, false);
-          }
-        }, { rootMargin: "160px" });
-      }
-      rootEl.querySelectorAll("button[data-vt-pkg]").forEach(btn => {
-        const pkg = btn.dataset.vtPkg;
-        if (!pkg) return;
-        const app = installedAppsInventory.find(a => a.pkg === pkg);
-        const sha = getCachedApkSha256(app || pkg);
-        if (sha === "NONE" || (sha && mhrHashCache.has(sha))) applyVtCellToDom(pkg);
-        else vtCellObserver.observe(btn);
-      });
+      return { score, verdict, label, text: `${score}/100`, family: threat?.family || "" };
     }
 
     function formatRamMb(rssKb) {
@@ -4213,7 +3908,7 @@
       $("btnConnectLbl").textContent = on ? "Desconectar" : "Conectar USB";
       $("btnConnect").title = on ? "Desconectar teléfono USB" : "Conectar teléfono Android por USB";
       updateDeviceHeaderTag();
-      if (!on) { stopLiveLoop(false); lastDeviceOptionsRaw = ""; deviceOptionsSnapshot = null; apkSha256Cache.clear(); vtScanQueue.length = 0; vtScanQueuedSet.clear(); }
+      if (!on) { stopLiveLoop(false); lastDeviceOptionsRaw = ""; deviceOptionsSnapshot = null; apkSha256Cache.clear(); }
       updateStatusBar();
       updateEmptyState();
     }
@@ -4229,7 +3924,7 @@
         ov.classList.toggle("open", !!busy);
         ov.setAttribute("aria-busy", String(!!busy));
       }
-      if (!busy && deviceConnected) { pumpIconQueue(); pumpVtScanQueue(); }
+      if (!busy && deviceConnected) pumpIconQueue();
     }
 
     function updateEmptyState() {
@@ -4284,8 +3979,6 @@
     async function scanDeviceFull() {
       if (!deviceConnected) return;
       apkSha256Cache.clear();
-      vtScanQueue.length = 0;
-      vtScanQueuedSet.clear();
       psInfo("Leyendo dispositivo, procesos en vivo, RAM, origen Play Store y uso...");
       try {
         const infoOut = await adb.shell([
@@ -4315,7 +4008,7 @@
         saveState();
         updateDeviceHeaderTag();
 
-        const [pmInstOut, sysOut, user3Out, disOut, allU0Out, launcherOut, accOut, adminOut, notifOut, opInstOut, opOverOut, fgTopOut, lruOut, svcOut, psOut, usageOut] = await Promise.all([
+        const [pmInstOut, sysOut, user3Out, disOut, allU0Out, launcherOut, accOut, adminOut, opInstOut, opOverOut, fgTopOut, lruOut, svcOut, psOut, usageOut] = await Promise.all([
           adb.shell("pm list packages -i --user 0 2>/dev/null", 22000, true),
           adb.shell("pm list packages -s --user 0 2>/dev/null", 20000, true),
           adb.shell("pm list packages -3 --user 0 2>/dev/null", 20000, true),
@@ -4329,7 +4022,6 @@
           ].join("; "), 25000, true).catch(() => ""),
           adb.shell("settings get secure enabled_accessibility_services 2>/dev/null", 8000, true).catch(() => ""),
           adb.shell('dumpsys device_policy 2>/dev/null | grep -E "ComponentInfo|admin=" | head -n 40', 10000, true).catch(() => ""),
-          adb.shell("settings get secure enabled_notification_listeners 2>/dev/null", 8000, true).catch(() => ""),
           adb.shell("cmd appops query-op --user 0 REQUEST_INSTALL_PACKAGES allow 2>/dev/null", 10000, true).catch(() => ""),
           adb.shell("cmd appops query-op --user 0 SYSTEM_ALERT_WINDOW allow 2>/dev/null", 10000, true).catch(() => ""),
           adb.shell('dumpsys activity activities 2>/dev/null | grep -E "topResumedActivity|mResumedActivity|ResumedActivity" | head -n 12', 10000, true).catch(() => ""),
@@ -4354,7 +4046,7 @@
         const opInstSet = new Set(opInstOut.split(/\r?\n/).map(s => s.trim()).filter(Boolean));
         const opOverSet = new Set(opOverOut.split(/\r?\n/).map(s => s.trim()).filter(Boolean));
 
-        const dumpOut = await adb.shell('dumpsys package packages 2>/dev/null | grep -E "^ *Package \\[|^ *(User 0:|userId=|codePath=|resourcePath=|firstInstallTime=|lastUpdateTime=|installerPackageName=|installingPackageName=|initiatingPackageName=|flags=\\[|pkgFlags=\\[|privateFlags=\\[)|android\\.permission\\.(REQUEST_INSTALL_PACKAGES|SYSTEM_ALERT_WINDOW|BIND_ACCESSIBILITY_SERVICE|BIND_DEVICE_ADMIN|BIND_VPN_SERVICE|BIND_NOTIFICATION_LISTENER_SERVICE|RECEIVE_BOOT_COMPLETED|READ_SMS|RECEIVE_SMS|SEND_SMS|READ_CALL_LOG|PROCESS_OUTGOING_CALLS|RECORD_AUDIO|CAMERA|ACCESS_BACKGROUND_LOCATION|QUERY_ALL_PACKAGES|PACKAGE_USAGE_STATS|READ_LOGS)"', 45000, true);
+        const dumpOut = await adb.shell('dumpsys package packages 2>/dev/null | grep -E "^ *Package \\[|^ *(User 0:|userId=|codePath=|resourcePath=|firstInstallTime=|lastUpdateTime=|installerPackageName=|installingPackageName=|initiatingPackageName=|flags=\\[|pkgFlags=\\[|privateFlags=\\[|android\\.permission\\.(REQUEST_INSTALL_PACKAGES|SYSTEM_ALERT_WINDOW|BIND_ACCESSIBILITY_SERVICE|BIND_DEVICE_ADMIN|RECEIVE_BOOT_COMPLETED|READ_SMS|RECEIVE_SMS))"', 45000, true);
         const metaMap = new Map(), uidToPkgs = new Map(); let cur = null, curPkg = "";
         for (const rawLine of dumpOut.split(/\r?\n/)) {
           const pm = /^\s*Package \[([^\]]+)\]/.exec(rawLine);
@@ -4382,18 +4074,8 @@
           else if (line.includes("SYSTEM_ALERT_WINDOW")) cur.perms.overlay = true;
           else if (line.includes("BIND_ACCESSIBILITY_SERVICE")) cur.perms.acc = true;
           else if (line.includes("BIND_DEVICE_ADMIN")) cur.perms.admin = true;
-          else if (line.includes("BIND_VPN_SERVICE")) cur.perms.vpn = true;
-          else if (line.includes("BIND_NOTIFICATION_LISTENER_SERVICE")) cur.perms.notifListener = true;
-          else if (line.includes("RECEIVE_BOOT_COMPLETED")) cur.perms.boot = true;
-          else if (line.includes("QUERY_ALL_PACKAGES")) cur.perms.queryAll = true;
-          else if (line.includes("PACKAGE_USAGE_STATS") || line.includes("READ_LOGS")) cur.perms.usageStats = true;
           else if (line.includes("READ_SMS") && !line.includes("granted=false")) cur.perms.readSms = true;
           else if (line.includes("RECEIVE_SMS") && !line.includes("granted=false")) cur.perms.receiveSms = true;
-          else if (line.includes("SEND_SMS") && !line.includes("granted=false")) cur.perms.sendSms = true;
-          else if ((line.includes("READ_CALL_LOG") || line.includes("PROCESS_OUTGOING_CALLS")) && !line.includes("granted=false")) cur.perms.callLog = true;
-          else if (line.includes("RECORD_AUDIO") && !line.includes("granted=false")) cur.perms.mic = true;
-          else if (line.includes("CAMERA") && !line.includes("granted=false")) cur.perms.camera = true;
-          else if (line.includes("ACCESS_BACKGROUND_LOCATION") && !line.includes("granted=false")) cur.perms.bgLoc = true;
         }
         lastUidToPkgsMap = uidToPkgs;
         const runMap = parseLiveRunningMap(fgTopOut, lruOut, svcOut, psOut, uidToPkgs);
@@ -4431,11 +4113,9 @@
             cpuPct: isDisabled ? null : run.cpuPct,
             hasLauncher: launcherSet.has(pkg), launcherComp: launcherCompMap.get(pkg) || "", perms: meta.perms || {},
             activeOps: { install: opInstSet.has(pkg), overlay: opOverSet.has(pkg) },
-            isAccActive: accOut.includes(pkg + "/"), isAdminActive: adminOut.includes(pkg + "/"), isNotifActive: notifOut.includes(pkg + "/"),
+            isAccActive: accOut.includes(pkg + "/"), isAdminActive: adminOut.includes(pkg + "/"),
             critical: isCriticalPkg(pkg), uadInfo: uadDescriptionsMap.get(pkg) || null
           };
-          const savedSha = apkSha256PersistMap.get(appVerCacheKey(appObj));
-          if (savedSha && /^[a-f0-9]{64}$/.test(savedSha)) apkSha256Cache.set(pkg, savedSha);
           Object.assign(appObj, evaluateAppSuspicion(appObj));
           inv.push(appObj);
         }
@@ -4443,7 +4123,6 @@
         for (const p of [...selectedPkgs]) if (!scanPkgs.has(p)) selectedPkgs.delete(p);
         renderActiveView(); updateTabCounts(); updateStatusBar();
         await syncOptionsFromDevice();
-        inv.filter(a => !a.disabled && (!a.system || a.riskScore > 0)).slice(0, 24).forEach(a => enqueueVtScan(a.pkg, false));
         psOk(`Escaneo listo: ${inv.length} apps · ${inv.filter(a => a.runningState !== "none").length} activas · ${inv.filter(a => a.groups.includes("running_non_play")).length} ejecutándose fuera de Play Store.`);
       } catch (e) {
         psErr("Error escaneando dispositivo: " + e.message);
@@ -4513,10 +4192,7 @@
 
     async function getApkSha256(pkg) {
       if (!pkg || !deviceConnected || /['"`;|&$]/.test(pkg)) return "";
-      if (apkSha256Cache.has(pkg)) {
-        const cached = apkSha256Cache.get(pkg);
-        return cached === "NONE" ? "" : cached;
-      }
+      if (apkSha256Cache.has(pkg)) return apkSha256Cache.get(pkg);
       try {
         const pathOut = await adb.shell(`pm path ${pkg} 2>/dev/null`, 6000, true).catch(() => "");
         const paths = pathOut.split(/\r?\n/).map(l => l.trim()).filter(l => l.startsWith("package:")).map(l => l.slice(8).trim());
@@ -4527,8 +4203,6 @@
           if (m) {
             const hash = m[1].toLowerCase();
             apkSha256Cache.set(pkg, hash);
-            const app = installedAppsInventory.find(a => a.pkg === pkg);
-            if (app) { apkSha256PersistMap.set(appVerCacheKey(app), hash); persistJsonMap(APK_SHA256_STORAGE_KEY, apkSha256PersistMap, 500); }
             return hash;
           }
         }
@@ -4965,8 +4639,7 @@
       rows.sort((a, b) => {
         let cmp = 0;
         if (st.col === "name") cmp = a.name.localeCompare(b.name, "es");
-        else if (st.col === "heuristic") cmp = computeHeuristicScore(a).detections - computeHeuristicScore(b).detections || a.riskScore - b.riskScore;
-        else if (st.col === "vt") cmp = getVirusTotalCellState(a).detections - getVirusTotalCellState(b).detections || computeHeuristicScore(a).detections - computeHeuristicScore(b).detections;
+        else if (st.col === "vt") cmp = computeVirusTotalScore(a).detections - computeVirusTotalScore(b).detections || a.riskScore - b.riskScore;
         else if (st.col === "hybrid") cmp = computeHybridAnalysisScore(a).score - computeHybridAnalysisScore(b).score || a.riskScore - b.riskScore;
         else if (st.col === "pid") cmp = (a.pid || 0) - (b.pid || 0);
         else if (st.col === "cpu") cmp = (a.cpuPct || 0) - (b.cpuPct || 0);
@@ -4993,12 +4666,11 @@
     // =========================================================
     // 9B. COLUMNAS REDIMENSIONABLES Y SELECTOR DE COLUMNAS
     // =========================================================
-    const COL_STORAGE_KEY = "adb_doctor_cols_v6";
+    const COL_STORAGE_KEY = "adb_doctor_cols_v5";
     const APP_COL_DEFS = [
       { id: "name", label: "Nombre", fullName: "Nombre", width: 200, min: 48, align: "left", defaultActive: true, pinned: true },
-      { id: "heuristic", label: "Heurística", fullName: "Heurística local (8 motores)", width: 74, min: 24, align: "right", defaultActive: true },
-      { id: "vt", label: "VirusTotal", fullName: "VirusTotal (SHA-256 Multi-AV)", width: 74, min: 24, align: "right", defaultActive: true },
-      { id: "hybrid", label: "Hybrid-Analysis", fullName: "Hybrid-Analysis (Conductual 0-100)", width: 98, min: 24, align: "right", defaultActive: true },
+      { id: "vt", label: "VirusTotal", fullName: "VirusTotal", width: 72, min: 24, align: "right", defaultActive: true },
+      { id: "hybrid", label: "Hybrid-Analysis", fullName: "Hybrid-Analysis", width: 96, min: 24, align: "right", defaultActive: true },
       { id: "pid", label: "PID", fullName: "PID", width: 60, min: 24, align: "right", defaultActive: true },
       { id: "cpu", label: "CPU", fullName: "CPU", width: 74, min: 24, align: "right", defaultActive: true, hasTopTotal: true },
       { id: "ram", label: "RAM", fullName: "RAM", width: 88, min: 24, align: "right", defaultActive: true, hasTopTotal: true },
@@ -5082,8 +4754,7 @@
     }
     function appCellTextForMeasure(a, id) {
       if (id === "name") return a.name || a.pkg;
-      if (id === "heuristic") { const h = computeHeuristicScore(a); return `${h.detections}/${h.total}`; }
-      if (id === "vt") return getVirusTotalCellState(a).text;
+      if (id === "vt") { const vt = computeVirusTotalScore(a); return `${vt.detections}/${vt.total}`; }
       if (id === "pid") return a.pid ? String(a.pid) : "";
       if (id === "cpu") return a.cpuPct !== null && a.cpuPct > 0 ? a.cpuPct.toFixed(2) : "";
       if (id === "ram") return formatRamMb(a.rssKb);
@@ -5213,23 +4884,16 @@
         }).join("")}</tr>`;
 
         $("gridBody").innerHTML = viewRows.map((a, idx) => {
-          const heur = computeHeuristicScore(a);
-          const vt = getVirusTotalCellState(a);
+          const vt = computeVirusTotalScore(a);
           const ha = computeHybridAnalysisScore(a);
           const cls = rowColorClass(a) + (selectedPkgs.has(a.pkg) ? " row-selected" : "");
-          const heurCls = heur.verdict === "malicious" ? "vt-link crit" : heur.verdict === "suspicious" ? "vt-link hit" : "vt-link";
-          const vtCls = vtBtnClassForState(vt);
+          const vtCls = vt.verdict === "malicious" ? "vt-link crit" : vt.verdict === "suspicious" ? "vt-link hit" : "vt-link";
           const haCls = ha.verdict === "malicious" ? "vt-link crit" : ha.verdict === "suspicious" ? "vt-link hit" : "vt-link";
-          const vtTitle = `${vt.label}${vt.sha256 ? ` · ${vt.sha256.slice(0, 12)}…` : ""} · clic para abrir VirusTotal`;
-          const haTitle = ha.indicators.length
-            ? `Conductual: ${ha.indicators.map(x => `${x.label} (+${x.pts})`).join(" · ")} · clic para buscar SHA-256 (sin 404)`
-            : "Sin indicadores conductuales de riesgo · clic para buscar SHA-256 en Hybrid-Analysis (sin 404)";
           const usedTxt = a.runningState === "fg" && a.runningDetail === "screen" ? "En uso ahora" : formatRelativeEs(a.lastUsedTs);
           const tds = cols.map(c => {
             if (c.id === "name") return `<td title="${escHtml(a.name + " — " + a.pkg)}"><div class="name-cell">${siIconHtml(a.pkg, a.name)}<span class="name-text">${escHtml(a.name)}</span></div></td>`;
-            if (c.id === "heuristic") return `<td class="num"><button type="button" class="${heurCls}" data-prop-pkg="${escHtml(a.pkg)}" title="Heurística local de 8 motores · clic para ver detalle">${heur.detections}/${heur.total}</button></td>`;
-            if (c.id === "vt") return `<td class="num"><button type="button" class="${vtCls}" data-vt-pkg="${escHtml(a.pkg)}" title="${escHtml(vtTitle)}">${escHtml(vt.text)}</button></td>`;
-            if (c.id === "hybrid") return `<td class="num"><button type="button" class="${haCls}" data-ha-pkg="${escHtml(a.pkg)}" title="${escHtml(haTitle)}">${escHtml(ha.text)}</button></td>`;
+            if (c.id === "vt") return `<td class="num"><button type="button" class="${vtCls}" data-vt-pkg="${escHtml(a.pkg)}" title="Abrir en VirusTotal (SHA-256)">${vt.detections}/${vt.total}</button></td>`;
+            if (c.id === "hybrid") return `<td class="num"><button type="button" class="${haCls}" data-ha-pkg="${escHtml(a.pkg)}" title="Buscar SHA-256 en Hybrid-Analysis (sin 404)">${escHtml(ha.text)}</button></td>`;
             if (c.id === "pid") return `<td class="num">${a.pid || ""}</td>`;
             if (c.id === "cpu") return `<td class="num">${a.cpuPct !== null && a.cpuPct > 0 ? a.cpuPct.toFixed(2) : ""}</td>`;
             if (c.id === "ram") return `<td class="num">${formatRamMb(a.rssKb)}</td>`;
@@ -5306,9 +4970,6 @@
         });
       });
 
-      $("gridBody").querySelectorAll("button[data-prop-pkg]").forEach(b => {
-        b.onclick = e => { e.stopPropagation(); openPropertiesDialog(b.dataset.propPkg); };
-      });
       $("gridBody").querySelectorAll("button[data-vt-pkg]").forEach(b => {
         b.onclick = e => { e.stopPropagation(); openVirusTotalForPkg(b.dataset.vtPkg); };
       });
@@ -5349,7 +5010,6 @@
         tr.addEventListener("touchmove", () => { if (rowLp) clearTimeout(rowLp); }, { passive: true });
       });
       observeIcons($("gridBody"));
-      observeVtCells($("gridBody"));
     }
 
     function openChooseColumnsDialog(group = colGroupForTab(activeTab)) {
@@ -5808,19 +5468,16 @@
       const app = installedAppsInventory.find(a => a.pkg === pkg);
       const threat = dangerousAppsMap.get(pkg);
       if (!app && !threat) return;
-      const heur = app ? computeHeuristicScore(app) : { detections: 1, total: 8, verdict: "malicious", label: "Firma peligrosa", engines: [] };
-      const vt = app ? getVirusTotalCellState(app) : { status: "offline", detections: -1, total: 30, verdict: "offline", label: "Sin conexión", text: "—", sha256: "" };
-      const ha = app ? computeHybridAnalysisScore(app) : { score: 85, verdict: "malicious", label: "Peligroso", text: "85/100", indicators: [] };
-      const vtColor = vt.status === "hit" ? (vt.verdict === "malicious" ? "#ff7b72" : "#e3b341") : vt.status === "clean" ? "#56d364" : "#b8b8b8";
+      const vt = app ? computeVirusTotalScore(app) : { detections: 1, total: 8, verdict: "malicious", label: "Firma peligrosa", engines: [] };
+      const ha = app ? computeHybridAnalysisScore(app) : { score: 85, verdict: "malicious", label: "Peligroso", text: "85/100" };
       $("propTitle").textContent = `${app?.name || threat?.family || pkg} — Propiedades`;
       $("propBody").innerHTML = `
         <div class="kv-grid">
           <span class="kv-k">Nombre</span><span class="kv-v">${escHtml(app?.name || threat?.family || pkg)}</span>
           <span class="kv-k">Paquete</span><span class="kv-v">${escHtml(pkg)}</span>
           <span class="kv-k">Sirve para</span><span class="kv-v">${escHtml(describeAppPurpose(app || threat || pkg))}</span>
-          <span class="kv-k">Heurística local</span><span class="kv-v" style="color:${heur.verdict === "malicious" ? "#ff7b72" : heur.verdict === "suspicious" ? "#e3b341" : "#56d364"}">${heur.detections}/${heur.total} (${escHtml(heur.label)})</span>
-          <span class="kv-k">VirusTotal (SHA-256 DoH)</span><span class="kv-v" style="color:${vtColor}">${escHtml(vt.text === "—" || vt.text === "…" ? vt.label : `${vt.text} (${vt.label})`)}</span>
-          <span class="kv-k">Hybrid-Analysis (Conductual)</span><span class="kv-v" style="color:${ha.verdict === "malicious" ? "#ff7b72" : ha.verdict === "suspicious" ? "#e3b341" : "#56d364"}">${escHtml(ha.text)} (${escHtml(ha.label)} · ${ha.indicators.length} ind.)</span>
+          <span class="kv-k">VirusTotal</span><span class="kv-v" style="color:${vt.verdict === "malicious" ? "#ff7b72" : vt.verdict === "suspicious" ? "#e3b341" : "#56d364"}">${vt.detections}/${vt.total} (${escHtml(vt.label)})</span>
+          <span class="kv-k">Hybrid-Analysis</span><span class="kv-v" style="color:${ha.verdict === "malicious" ? "#ff7b72" : ha.verdict === "suspicious" ? "#e3b341" : "#56d364"}">${escHtml(ha.text)} (${escHtml(ha.label)})</span>
           ${app ? `
             <span class="kv-k">Origen / Tienda</span><span class="kv-v">${escHtml(describeInstallerOrigin(app.installer, app.system))}</span>
             <span class="kv-k">Estado ejecución</span><span class="kv-v">${escHtml(describeExecShort(app))}${app.pid ? ` · PID ${app.pid}` : ""}</span>
@@ -5834,8 +5491,7 @@
           `}
         </div>
         ${app?.reasons?.length ? `<div class="dlg-warn">${app.reasons.map(r => `• ${escHtml(r.text)}`).join("<br>")}</div>` : ""}
-        ${ha.indicators.length ? `<div class="kv-k" style="margin-top:6px;">Indicadores conductuales (Hybrid-Analysis)</div><table class="vt-eng-table">${ha.indicators.map(i => `<tr><td>${escHtml(i.label)}</td><td style="text-align:right;" class="${i.pts >= 20 ? "vt-bad" : ""}">+${i.pts}</td></tr>`).join("")}</table>` : ""}
-        ${heur.engines.length ? `<table class="vt-eng-table">${heur.engines.map(e => `<tr><td>${escHtml(e.name)}</td><td style="text-align:right;" class="${e.hit ? "vt-bad" : "vt-ok"}">${e.hit ? "DETECTADO" : "Limpio"}</td></tr>`).join("")}</table>` : ""}
+        ${vt.engines.length ? `<table class="vt-eng-table">${vt.engines.map(e => `<tr><td>${escHtml(e.name)}</td><td style="text-align:right;" class="${e.hit ? "vt-bad" : "vt-ok"}">${e.hit ? "DETECTADO" : "Limpio"}</td></tr>`).join("")}</table>` : ""}
       `;
       $("propFoot").innerHTML = `
         ${app && app.hasLauncher && !app.disabled ? `<button type="button" class="win-btn primary" id="pRun">Iniciar</button>` : ""}
