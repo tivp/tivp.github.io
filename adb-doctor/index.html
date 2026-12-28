@@ -103,8 +103,8 @@
 
     /* Toolbar plana estilo System Informer */
     #siToolbar {
-      height: 30px;
-      flex: 0 0 30px;
+      height: 26px;
+      flex: 0 0 26px;
       background: var(--win-bar);
       display: flex;
       align-items: stretch;
@@ -142,27 +142,26 @@
     .tb-btn:focus { outline: none; }
     .tb-btn:focus-visible { outline: none; background: #3e3e3e; color: #fff; }
     .tb-btn.active { background: #0f3f63; color: #fff; }
-    .tb-btn.icon-only { width: 28px; padding: 0; justify-content: center; }
+    .tb-btn.icon-only { width: 26px; padding: 0; justify-content: center; }
     .tb-btn:disabled { opacity: 0.42; cursor: not-allowed; }
     .tb-btn svg { width: 14px; height: 14px; flex: 0 0 14px; }
-    .tb-sep { width: 1px; height: 18px; align-self: center; background: #464646; margin: 0 2px; flex: 0 0 1px; }
+    .tb-sep { width: 1px; height: 16px; align-self: center; background: #464646; margin: 0 2px; flex: 0 0 1px; }
 
     /* Buscador estilo System Informer */
     .tb-search {
       display: flex;
       align-items: stretch;
       align-self: stretch;
-      background: var(--win-input);
-      border: 0;
-      border-left: 1px solid #474747;
+      background: #2f2f2f;
+      border: 1px solid #6c6c6c;
       height: 100%;
       width: min(260px, 32vw);
       min-width: 150px;
-      padding: 0 0 0 8px;
+      padding: 0 0 0 6px;
       margin: 0;
       flex: 0 0 auto;
     }
-    .tb-search:focus-within { box-shadow: inset 0 0 0 1px var(--win-accent); }
+    .tb-search:focus-within { border-color: var(--win-accent); }
     .tb-search input {
       flex: 1;
       min-width: 0;
@@ -171,32 +170,32 @@
       background: transparent;
       color: #f0f0f0;
       font-size: 12px;
-      padding: 0;
+      padding: 0 4px 0 0;
     }
-    .tb-search input::placeholder { color: #8c8c8c; }
+    .tb-search input::placeholder { color: #a0a0a0; }
     .search-tog {
-      width: 24px;
+      width: 22px;
       height: 100%;
       padding: 0;
       border: 0;
       border-radius: 0;
       outline: none;
       background: transparent;
-      color: #bdbdbd;
+      color: #d6d6d6;
       cursor: pointer;
-      font-size: 11px;
+      font-size: 12px;
       display: grid;
       place-items: center;
     }
     .search-tog:focus { outline: none; }
-    .search-tog:focus-visible { outline: none; background: #333; color: #fff; }
-    .search-tog:hover { background: #333; color: #fff; }
+    .search-tog:focus-visible { outline: none; background: #4c4c4c; color: #fff; }
+    .search-tog:hover { background: #4c4c4c; color: #fff; }
     .search-tog.active { background: #0f3f63; color: #fff; }
 
     /* Pestañas estilo System Informer */
     #siTabs {
-      height: 30px;
-      flex: 0 0 30px;
+      height: 26px;
+      flex: 0 0 26px;
       background: var(--win-tabbar);
       display: flex;
       align-items: stretch;
@@ -221,7 +220,7 @@
       cursor: pointer;
       font-size: 12px;
       font-weight: 400;
-      line-height: 28px;
+      line-height: 24px;
       white-space: nowrap;
       display: inline-flex;
       align-items: center;
@@ -1162,7 +1161,7 @@
         overflow: visible;
       }
       .tb-left {
-        height: 30px;
+        height: 26px;
         flex: 1 1 100%;
         align-items: center;
         gap: 0;
@@ -1171,12 +1170,12 @@
         padding-bottom: 0;
       }
       .tb-left::-webkit-scrollbar { display: none; }
-      .tb-btn { height: 28px; padding: 0 8px; }
-      .tb-btn.icon-only { width: 30px; }
-      .tb-search { width: auto; flex: 1 1 100%; height: 28px; margin: 0; border-left: 0; border-top: 1px solid #3c3c3c; }
-      .search-tog { width: 28px; height: 100%; }
-      #siTabs { height: 30px; flex: 0 0 30px; }
-      .si-tab { padding: 0 11px; line-height: 28px; }
+      .tb-btn { height: 26px; padding: 0 8px; }
+      .tb-btn.icon-only { width: 26px; }
+      .tb-search { width: auto; flex: 1 1 100%; height: 26px; margin: 0; }
+      .search-tog { width: 26px; height: 100%; }
+      #siTabs { height: 26px; flex: 0 0 26px; }
+      .si-tab { padding: 0 11px; line-height: 24px; }
       #siStatusBar { overflow-x: auto; scrollbar-width: none; }
       #siStatusBar::-webkit-scrollbar { display: none; }
       .sb-items { overflow: visible; flex: 0 0 auto; }
@@ -1268,10 +1267,8 @@
       <div class="tb-search" role="search">
         <input id="searchInput" type="search" placeholder="Buscar procesos (Ctrl+K)" autocomplete="off" spellcheck="false">
         <button type="button" class="search-tog" id="btnSearchCase" title="Coincidir mayúsculas/minúsculas">Aa</button>
-        <button type="button" class="search-tog" id="btnSearchSusp" title="Filtrar solo sospechosos / fuera de Play Store">*</button>
-        <button type="button" class="search-tog" id="btnSearchClear" title="Buscar / Limpiar" aria-label="Buscar o limpiar">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27A6.5 6.5 0 1 0 14 15.5l.27.28v.79l5 5 1.5-1.5-5-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg>
-        </button>
+        <button type="button" class="search-tog" id="btnSearchSusp" title="Filtrar solo sospechosos / fuera de Play Store" aria-label="Filtrar solo sospechosos"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="2" y="10.5" width="3" height="3"/><rect x="9.8" y="2.4" width="1.4" height="7.6"/><rect x="9.8" y="2.4" width="1.4" height="7.6" transform="rotate(60 10.5 6.2)"/><rect x="9.8" y="2.4" width="1.4" height="7.6" transform="rotate(-60 10.5 6.2)"/></svg></button>
+        <button type="button" class="search-tog" id="btnSearchClear" title="Buscar / Limpiar" aria-label="Buscar o limpiar"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M9.8 1.7a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 1.3a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 0 1 0-6.4z"/><polygon points="6.4,8.6 7.4,9.6 2.9,14.1 1.9,13.1"/></svg></button>
       </div>
     </div>
 
