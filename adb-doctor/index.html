@@ -3616,7 +3616,7 @@
       $("btnConnectLbl").textContent = on ? "Desconectar" : "Conectar USB";
       $("btnConnect").title = on ? "Desconectar teléfono USB" : "Conectar teléfono Android por USB";
       updateDeviceHeaderTag();
-      if (!on) stopLiveLoop(false);
+      if (!on) { stopLiveLoop(false); lastDeviceOptionsRaw = ""; }
       updateStatusBar();
       updateEmptyState();
     }
@@ -3827,6 +3827,7 @@
         installedAppsInventory = inv;
         for (const p of [...selectedPkgs]) if (!scanPkgs.has(p)) selectedPkgs.delete(p);
         renderActiveView(); updateTabCounts(); updateStatusBar();
+        await syncOptionsFromDevice();
         psOk(`Escaneo listo: ${inv.length} apps · ${inv.filter(a => a.runningState !== "none").length} activas · ${inv.filter(a => a.groups.includes("running_non_play")).length} ejecutándose fuera de Play Store.`);
       } catch (e) {
         psErr("Error escaneando dispositivo: " + e.message);
@@ -5266,16 +5267,21 @@
       MAINT_TASKS.forEach(m => { m.checked = false; });
       renderOptionsLists();
     }
+    let lastDeviceOptionsRaw = "";
     function clearOptionsSelection() {
       if ($("chkDns")) $("chkDns").checked = false;
       if ($("dnsCombo")) $("dnsCombo").classList.add("disabled");
-      selectedDnsId = "adguard";
-      if ($("inpNextDnsId")) $("inpNextDnsId").classList.add("hidden");
       closeDnsMenu();
-      ANIMATIONS.forEach(a => { a.checked = false; a.value = "0.5"; });
-      SCREEN_SETTINGS.forEach(s => { s.checked = false; s.value = s.tweakValue; });
-      HIDDEN_SETTINGS.forEach(h => { h.checked = false; h.value = h.tweakValue; });
-      MAINT_TASKS.forEach(m => { m.checked = false; });
+      if (deviceConnected && lastDeviceOptionsRaw) {
+        applyDeviceOptionsSnapshot(lastDeviceOptionsRaw);
+      } else {
+        selectedDnsId = "adguard";
+        if ($("inpNextDnsId")) { $("inpNextDnsId").value = ""; $("inpNextDnsId").classList.add("hidden"); }
+        ANIMATIONS.forEach(a => { a.checked = false; a.value = "0.5"; });
+        SCREEN_SETTINGS.forEach(s => { s.checked = false; s.value = s.tweakValue; });
+        HIDDEN_SETTINGS.forEach(h => { h.checked = false; h.value = h.tweakValue; });
+        MAINT_TASKS.forEach(m => { m.checked = false; });
+      }
       renderOptionsLists();
     }
 
@@ -5335,6 +5341,9 @@
           } else if (nextMatch) {
             selectedDnsId = "nextdns";
             if ($("inpNextDnsId")) $("inpNextDnsId").value = nextMatch[1];
+          } else {
+            selectedDnsId = "keep";
+            if ($("inpNextDnsId")) $("inpNextDnsId").value = "";
           }
         } else {
           selectedDnsId = "keep";
@@ -5354,7 +5363,7 @@
           if (!Number.isFinite(n)) a.value = "1.0";
           else if (n === 0) a.value = "0";
           else if (Math.abs(n - 0.5) < 0.05) a.value = "0.5";
-          else if (Math.abs(n - 1) < 0.05) a.value = "1.0";
+          else a.value = "1.0";
         }
       }
 
@@ -5363,8 +5372,12 @@
         const rk = `${item.ns}_${item.key}`;
         if (!(rk in kv)) return;
         const rawVal = kv[rk];
-        if (rawVal === null) {
+        if (rawVal === null || rawVal === "") {
           item.value = item.factoryValue;
+          return;
+        }
+        if (item.id === "clean_bar") {
+          item.value = rawVal.length > 0 ? item.tweakValue : item.factoryValue;
           return;
         }
         if (item.options.some(o => o.v === rawVal)) {
@@ -5373,16 +5386,11 @@
         }
         const n = Number(rawVal);
         if (Number.isFinite(n)) {
-          if ((item.key === "peak_refresh_rate" || item.key === "min_refresh_rate") && n === 0) {
-            item.value = item.factoryValue;
-            return;
-          }
           const numMatch = item.options.find(o => o.v !== "__DELETE__" && Number.isFinite(Number(o.v)) && Number(o.v) === n);
           if (numMatch) { item.value = numMatch.v; return; }
         }
-        if (item.id === "clean_bar" && rawVal.length > 0) {
-          item.value = item.tweakValue;
-        }
+        // Cualquier valor explícito por defecto de Android/Xiaomi (0, 1, 400, device_default, 60.0, etc.) -> Fábrica
+        item.value = item.factoryValue;
       };
       for (const s of SCREEN_SETTINGS) syncSingleSetting(s);
       for (const h of HIDDEN_SETTINGS) {
@@ -5420,20 +5428,22 @@
     async function syncOptionsFromDevice() {
       if (!deviceConnected) return;
       const cmds = [
-        'echo "private_dns_mode=$(settings get global private_dns_mode 2>/dev/null)"',
-        'echo "private_dns_specifier=$(settings get global private_dns_specifier 2>/dev/null)"',
-        ...ANIMATIONS.map(a => `echo "${a.ns}_${a.key}=$(settings get ${a.ns} ${a.key} 2>/dev/null)"`),
-        ...SCREEN_SETTINGS.map(s => `echo "${s.ns}_${s.key}=$(settings get ${s.ns} ${s.key} 2>/dev/null)"`),
-        ...HIDDEN_SETTINGS.filter(h => !h.multiKeys).map(h => `echo "${h.ns}_${h.key}=$(settings get ${h.ns} ${h.key} 2>/dev/null)"`),
-        'echo "secure_assist_long_press_home_enabled=$(settings get secure assist_long_press_home_enabled 2>/dev/null)"',
-        'echo "secure_search_all_entrypoints_enabled=$(settings get secure search_all_entrypoints_enabled 2>/dev/null)"',
-        'echo "secure_assistant=$(settings get secure assistant 2>/dev/null)"',
-        'echo "system_long_press_home_key=$(settings get system long_press_home_key 2>/dev/null)"',
-        'echo "global_long_press_home_key=$(settings get global long_press_home_key 2>/dev/null)"',
+        'u="--user 0"; settings get --user 0 global device_provisioned >/dev/null 2>&1 || u=""',
+        'echo "private_dns_mode=$(settings get $u global private_dns_mode 2>/dev/null)"',
+        'echo "private_dns_specifier=$(settings get $u global private_dns_specifier 2>/dev/null)"',
+        ...ANIMATIONS.map(a => `echo "${a.ns}_${a.key}=$(settings get $u ${a.ns} ${a.key} 2>/dev/null)"`),
+        ...SCREEN_SETTINGS.map(s => `echo "${s.ns}_${s.key}=$(settings get $u ${s.ns} ${s.key} 2>/dev/null)"`),
+        ...HIDDEN_SETTINGS.filter(h => !h.multiKeys).map(h => `echo "${h.ns}_${h.key}=$(settings get $u ${h.ns} ${h.key} 2>/dev/null)"`),
+        'echo "secure_assist_long_press_home_enabled=$(settings get $u secure assist_long_press_home_enabled 2>/dev/null)"',
+        'echo "secure_search_all_entrypoints_enabled=$(settings get $u secure search_all_entrypoints_enabled 2>/dev/null)"',
+        'echo "secure_assistant=$(settings get $u secure assistant 2>/dev/null)"',
+        'echo "system_long_press_home_key=$(settings get $u system long_press_home_key 2>/dev/null)"',
+        'echo "global_long_press_home_key=$(settings get $u global long_press_home_key 2>/dev/null)"',
         'echo "role_assistant=$(cmd role get-role-holders --user 0 android.app.role.ASSISTANT 2>/dev/null | tr \'\\n\' \' \')"'
       ];
       try {
         const out = await adb.shell(cmds.join("; "), 12000, true);
+        lastDeviceOptionsRaw = out;
         applyDeviceOptionsSnapshot(out);
         renderOptionsLists();
       } catch (e) {
