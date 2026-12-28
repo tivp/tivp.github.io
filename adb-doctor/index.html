@@ -109,8 +109,8 @@
       display: flex;
       align-items: stretch;
       justify-content: space-between;
-      gap: 6px;
-      padding: 0 6px 0 0;
+      gap: 0;
+      padding: 0;
       border-bottom: 1px solid #3c3c3c;
       overflow: hidden;
     }
@@ -150,17 +150,19 @@
     /* Buscador estilo System Informer */
     .tb-search {
       display: flex;
-      align-items: center;
-      align-self: center;
+      align-items: stretch;
+      align-self: stretch;
       background: var(--win-input);
-      border: 1px solid #474747;
-      height: 22px;
+      border: 0;
+      border-left: 1px solid #474747;
+      height: 100%;
       width: min(260px, 32vw);
       min-width: 150px;
-      padding: 0 2px 0 6px;
+      padding: 0 0 0 8px;
+      margin: 0;
       flex: 0 0 auto;
     }
-    .tb-search:focus-within { border-color: var(--win-accent); }
+    .tb-search:focus-within { box-shadow: inset 0 0 0 1px var(--win-accent); }
     .tb-search input {
       flex: 1;
       min-width: 0;
@@ -173,10 +175,10 @@
     }
     .tb-search input::placeholder { color: #8c8c8c; }
     .search-tog {
-      width: 20px;
-      height: 18px;
+      width: 24px;
+      height: 100%;
       padding: 0;
-      border: 1px solid transparent;
+      border: 0;
       border-radius: 0;
       outline: none;
       background: transparent;
@@ -189,7 +191,7 @@
     .search-tog:focus { outline: none; }
     .search-tog:focus-visible { outline: none; background: #333; color: #fff; }
     .search-tog:hover { background: #333; color: #fff; }
-    .search-tog.active { background: #0f3f63; border-color: #4cc2ff; color: #fff; }
+    .search-tog.active { background: #0f3f63; color: #fff; }
 
     /* Pestañas estilo System Informer */
     #siTabs {
@@ -1171,8 +1173,8 @@
       .tb-left::-webkit-scrollbar { display: none; }
       .tb-btn { height: 28px; padding: 0 8px; }
       .tb-btn.icon-only { width: 30px; }
-      .tb-search { width: auto; flex: 1 1 100%; height: 26px; margin: 2px 6px 4px; }
-      .search-tog { width: 26px; height: 24px; }
+      .tb-search { width: auto; flex: 1 1 100%; height: 28px; margin: 0; border-left: 0; border-top: 1px solid #3c3c3c; }
+      .search-tog { width: 28px; height: 100%; }
       #siTabs { height: 30px; flex: 0 0 30px; }
       .si-tab { padding: 0 11px; line-height: 28px; }
       #siStatusBar { overflow-x: auto; scrollbar-width: none; }
