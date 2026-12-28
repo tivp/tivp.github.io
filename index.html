@@ -629,15 +629,20 @@
         .error-msg { background: #FEF2F2; color: #EF4444; padding: 20px; border-radius: 12px; border: 1px solid #FECACA; }
 
         @media (max-width: 768px) {
+            .main-wrapper { width: 100%; padding: 52px 0 60px; }
             header {
                 flex-direction: column;
                 text-align: center;
-                gap: 12px;
+                gap: 10px;
                 min-height: 0;
-                padding-bottom: 12px;
+                padding-bottom: 8px;
+                margin-bottom: 36px;
             }
-            .header-content { max-width: 100%; text-align: center; }
-            .scene-3d { position: relative; top: auto; bottom: auto; left: 0; transform: none; width: 100vw; flex-shrink: 0; height: 290px; margin: 4px 0 10px; }
+            .header-content { max-width: 100%; padding: 0 24px; text-align: center; }
+            h1 { font-size: 3.15rem; margin-bottom: 14px; }
+            header p { font-size: 1.05rem; }
+            #juegos, #scripts, #donaciones, footer { padding-left: 18px; padding-right: 18px; }
+            .scene-3d { position: relative; top: auto; bottom: auto; left: 0; transform: none; width: 100%; flex-shrink: 0; height: 270px; margin: 4px 0 8px; overflow: hidden; }
             .pronto-stage { height: 220px; }
             .nitrome-title { font-size: 0.6rem; }
             .nitrome-footer { font-size: 0.5rem; }
@@ -679,7 +684,6 @@
             <!-- TORO 3D CON FLUJO DE AIRE -->
             <div class="scene-3d" id="scene3d">
                 <canvas id="torusCanvas" aria-label="Toro hecho de aire sobre plano de malla 3D interactivo"></canvas>
-            </div>
             </div>
         </header>
 
@@ -806,6 +810,7 @@
             let centerX = width * 0.72;
             let centerY = height * 0.5;
             let scale = 150;
+            let currentDpr = 1;
             let planeMinX = -7.0;
             let planeMaxX = 3.8;
 
@@ -814,10 +819,12 @@
                 width = Math.max(240, Math.round(rect.width || window.innerWidth || 1200));
                 height = Math.max(200, Math.round(rect.height || 460));
                 isMobile = width <= 768;
-                const dpr = Math.min(window.devicePixelRatio || 1, 2);
-                canvas.width = Math.round(width * dpr);
-                canvas.height = Math.round(height * dpr);
-                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                currentDpr = Math.min(window.devicePixelRatio || 1, 2);
+                const nextW = Math.round(width * currentDpr);
+                const nextH = Math.round(height * currentDpr);
+                if (canvas.width !== nextW) canvas.width = nextW;
+                if (canvas.height !== nextH) canvas.height = nextH;
+                ctx.setTransform(currentDpr, 0, 0, currentDpr, 0, 0);
 
                 if (!isMobile) {
                     centerX = width * 0.5 + Math.min(width * 0.24, 240);
@@ -838,6 +845,7 @@
             }
             resize();
             window.addEventListener('resize', resize);
+            if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize).observe(scene);
 
             // Eventos Pointer (mouse + touch) con inercia
             scene.addEventListener('pointerdown', (e) => {
@@ -985,6 +993,7 @@
                 cosX = Math.cos(rotX); sinX = Math.sin(rotX);
                 cosY = Math.cos(rotY); sinY = Math.sin(rotY);
 
+                ctx.setTransform(currentDpr, 0, 0, currentDpr, 0, 0);
                 ctx.clearRect(0, 0, width, height);
 
                 const drawList = [];
