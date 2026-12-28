@@ -146,8 +146,8 @@
         /* --- 3D TORO CON FLUJO DE AIRE (FONDO CONTINUO DE LADO A LADO) --- */
         .scene-3d {
             position: absolute;
-            top: -36px;
-            bottom: -36px;
+            top: -96px;
+            bottom: -110px;
             left: calc(50% - 50vw);
             width: 100vw;
             z-index: 0;
@@ -158,6 +158,8 @@
             touch-action: none;
             user-select: none;
             -webkit-user-select: none;
+            -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 14%, black 84%, transparent 100%);
+            mask-image: linear-gradient(to bottom, transparent 0%, black 14%, black 84%, transparent 100%);
         }
         .scene-3d:active { cursor: grabbing; }
         #torusCanvas {
@@ -636,13 +638,13 @@
                 gap: 10px;
                 min-height: 0;
                 padding-bottom: 8px;
-                margin-bottom: 36px;
+                margin-bottom: 16px;
             }
             .header-content { max-width: 100%; padding: 0 24px; text-align: center; }
             h1 { font-size: 3.15rem; margin-bottom: 14px; }
             header p { font-size: 1.05rem; }
             #juegos, #scripts, #donaciones, footer { padding-left: 18px; padding-right: 18px; }
-            .scene-3d { position: relative; top: auto; bottom: auto; left: 0; transform: none; width: 100%; flex-shrink: 0; height: 270px; margin: 4px 0 8px; overflow: hidden; }
+            .scene-3d { position: relative; top: auto; bottom: auto; left: 0; transform: none; width: 100%; flex-shrink: 0; height: 400px; margin: -20px 0 -24px; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 12%, black 84%, transparent 100%); mask-image: linear-gradient(to bottom, transparent 0%, black 12%, black 84%, transparent 100%); }
             .pronto-stage { height: 220px; }
             .nitrome-title { font-size: 0.6rem; }
             .nitrome-footer { font-size: 0.5rem; }
@@ -786,9 +788,6 @@
 
             const R = 0.92;
             const PLANE_Y = 0.1;
-            const PLANE_HALF_Z = 1.65;
-            const GRID_X = 64;
-            const GRID_Z = 16;
             const FOV = 4.6;
             const CAM_Z = 4.25;
             const TWO_PI = Math.PI * 2;
@@ -811,8 +810,11 @@
             let centerY = height * 0.5;
             let scale = 150;
             let currentDpr = 1;
-            let planeMinX = -7.0;
-            let planeMaxX = 3.8;
+            let planeMinX = -8.8;
+            let planeMaxX = 6.8;
+            let planeHalfZ = 5.4;
+            let gridX = 56;
+            let gridZ = 36;
 
             function resize() {
                 const rect = scene.getBoundingClientRect();
@@ -828,19 +830,27 @@
 
                 if (!isMobile) {
                     centerX = width * 0.5 + Math.min(width * 0.24, 240);
-                    centerY = height * 0.5;
-                    scale = Math.min(height * 0.36, width * 0.22);
+                    centerY = height * 0.52;
+                    scale = Math.min(height * 0.30, width * 0.21);
                     const safeScale = Math.max(1, scale);
-                    planeMinX = -Math.max(3.6, (centerX / safeScale) * 1.45);
-                    planeMaxX = Math.max(2.6, ((width - centerX) / safeScale) * 1.45);
+                    planeMinX = -Math.max(8.8, (centerX / safeScale) * 2.2);
+                    planeMaxX = Math.max(6.8, ((width - centerX) / safeScale) * 2.2);
+                    planeHalfZ = 5.6;
+                    const step = 0.32;
+                    gridX = Math.min(64, Math.max(36, Math.round((planeMaxX - planeMinX) / step)));
+                    gridZ = Math.min(40, Math.max(24, Math.round((planeHalfZ * 2) / step)));
                 } else {
                     centerX = width * 0.5;
-                    centerY = height * 0.48;
-                    scale = Math.min(height * 0.40, width * 0.30);
+                    centerY = height * 0.50;
+                    scale = Math.min(height * 0.30, width * 0.30);
                     const safeScale = Math.max(1, scale);
-                    const halfSpan = Math.max(3.2, (centerX / safeScale) * 1.48);
+                    const halfSpan = Math.max(6.8, (centerX / safeScale) * 2.4);
                     planeMinX = -halfSpan;
                     planeMaxX = halfSpan;
+                    planeHalfZ = 5.8;
+                    const step = 0.30;
+                    gridX = Math.min(52, Math.max(32, Math.round((planeMaxX - planeMinX) / step)));
+                    gridZ = Math.min(42, Math.max(26, Math.round((planeHalfZ * 2) / step)));
                 }
             }
             resize();
@@ -919,7 +929,7 @@
                 particles.push({
                     kind: 'band',
                     t0: (i / 16),
-                    z: ((i % 7) / 6 - 0.5) * PLANE_HALF_Z * 1.7,
+                    z: ((i % 7) / 6 - 0.5) * 3.8,
                     speed: 0.058 + (i % 4) * 0.02,
                     radius: 0.75 + (i % 2) * 0.32
                 });
@@ -931,12 +941,19 @@
                 const z1 = -x * sinY + z * cosY;
                 const y2 = y * cosX - z1 * sinX;
                 const z2 = y * sinX + z1 * cosX;
-                const persp = FOV / (FOV + z2 + CAM_Z - 1.5);
+                const denom = FOV + z2 + CAM_Z - 1.5;
+                if (denom <= 0.85) {
+                    return { sx: 0, sy: 0, z: z2, p: 0, behind: true, nearFade: 0 };
+                }
+                const persp = FOV / denom;
+                const nearFade = Math.max(0, Math.min(1, (denom - 0.85) / 0.85));
                 return {
                     sx: centerX + x1 * scale * persp,
                     sy: centerY + y2 * scale * persp,
                     z: z2,
-                    p: persp
+                    p: persp,
+                    behind: false,
+                    nearFade
                 };
             }
 
@@ -950,13 +967,12 @@
                 const breeze = Math.sin(x * 1.05 - time * 1.35 + z * 0.8) * 0.012;
                 const dy = 0.26 * ring - 0.14 * core + wave + breeze;
                 const presence = Math.min(1, ring * 0.94 + core * 0.72 + Math.max(0, Math.abs(wave) * 3.6));
-                const zNorm = Math.abs(z) / PLANE_HALF_Z;
-                const zFade = Math.max(0, Math.min(1, (1.0 - zNorm) / 0.34));
-                const edgeDist = x < 0 ? (x - planeMinX) / Math.max(0.5, -planeMinX * 0.16) : (planeMaxX - x) / Math.max(0.5, planeMaxX * 0.18);
-                const xFade = Math.max(0, Math.min(1, edgeDist));
-                const smoothZ = zFade * zFade * (3 - 2 * zFade);
-                const smoothX = xFade * xFade * (3 - 2 * xFade);
-                return { y: PLANE_Y + dy, presence, fade: smoothZ * smoothX };
+                const rx = x < 0 ? Math.max(1, -planeMinX) : Math.max(1, planeMaxX);
+                const rz = Math.max(1, planeHalfZ);
+                const ellip = Math.hypot(x / rx, z / rz);
+                const edgeT = Math.max(0, Math.min(1, (1.0 - ellip) / 0.38));
+                const smoothFade = edgeT * edgeT * (3 - 2 * edgeT);
+                return { y: PLANE_Y + dy, presence, fade: smoothFade };
             }
 
             // Posición 3D de una partícula en la dona de aire anidada dentro del plano
@@ -998,28 +1014,37 @@
 
                 const drawList = [];
 
-                // 1. Malla continua de lado a lado (detrás del título a la izquierda y perturbada a la derecha)
+                // 1. Malla continua expansiva de horizonte a horizonte
                 const planeGrid = [];
-                for (let ix = 0; ix <= GRID_X; ix++) {
-                    const fx = ix / GRID_X;
+                for (let ix = 0; ix <= gridX; ix++) {
+                    const fx = ix / gridX;
                     const x = planeMinX + (planeMaxX - planeMinX) * fx;
                     const row = [];
-                    for (let iz = 0; iz <= GRID_Z; iz++) {
-                        const tz = (iz / GRID_Z) * 2 - 1;
-                        const z = tz * PLANE_HALF_Z;
+                    for (let iz = 0; iz <= gridZ; iz++) {
+                        const tz = (iz / gridZ) * 2 - 1;
+                        const z = tz * planeHalfZ;
                         const s = samplePlane(x, z, time);
                         const pp = project(x, s.y, z);
-                        row.push({ sx: pp.sx, sy: pp.sy, z: pp.z, p: pp.p, presence: s.presence, fade: s.fade });
+                        row.push({ sx: pp.sx, sy: pp.sy, z: pp.z, p: pp.p, behind: pp.behind, nearFade: pp.nearFade, presence: s.presence, fade: s.fade });
                     }
                     planeGrid.push(row);
                 }
 
+                const cullPad = 48;
+                function isSegVisible(a, b) {
+                    if (a.behind || b.behind) return false;
+                    if ((a.sx < -cullPad && b.sx < -cullPad) || (a.sx > width + cullPad && b.sx > width + cullPad)) return false;
+                    if ((a.sy < -cullPad && b.sy < -cullPad) || (a.sy > height + cullPad && b.sy > height + cullPad)) return false;
+                    return true;
+                }
+
                 // Líneas longitudinales (izquierda a derecha)
-                for (let iz = 0; iz <= GRID_Z; iz++) {
-                    for (let ix = 0; ix < GRID_X; ix++) {
+                for (let iz = 0; iz <= gridZ; iz++) {
+                    for (let ix = 0; ix < gridX; ix++) {
                         const a = planeGrid[ix][iz];
                         const b = planeGrid[ix + 1][iz];
-                        const fade = (a.fade + b.fade) * 0.5;
+                        if (!isSegVisible(a, b)) continue;
+                        const fade = (a.fade + b.fade) * 0.5 * Math.min(a.nearFade, b.nearFade);
                         if (fade < 0.025) continue;
                         drawList.push({
                             z: (a.z + b.z) * 0.5,
@@ -1031,11 +1056,12 @@
                     }
                 }
                 // Líneas transversales (profundidad)
-                for (let ix = 0; ix <= GRID_X; ix++) {
-                    for (let iz = 0; iz < GRID_Z; iz++) {
+                for (let ix = 0; ix <= gridX; ix++) {
+                    for (let iz = 0; iz < gridZ; iz++) {
                         const a = planeGrid[ix][iz];
                         const b = planeGrid[ix][iz + 1];
-                        const fade = (a.fade + b.fade) * 0.5;
+                        if (!isSegVisible(a, b)) continue;
+                        const fade = (a.fade + b.fade) * 0.5 * Math.min(a.nearFade, b.nearFade);
                         if (fade < 0.025) continue;
                         drawList.push({
                             z: (a.z + b.z) * 0.5,
@@ -1048,10 +1074,10 @@
                 }
 
                 // Nodos finos en las intersecciones perturbadas por la dona
-                for (let ix = 0; ix <= GRID_X; ix++) {
-                    for (let iz = 0; iz <= GRID_Z; iz++) {
+                for (let ix = 0; ix <= gridX; ix++) {
+                    for (let iz = 0; iz <= gridZ; iz++) {
                         const nd = planeGrid[ix][iz];
-                        if (nd.presence > 0.36 && nd.fade > 0.18) {
+                        if (!nd.behind && nd.presence > 0.36 && nd.fade > 0.18) {
                             drawList.push({ z: nd.z - 0.005, type: 'node', nd });
                         }
                     }
@@ -1064,6 +1090,7 @@
                     const headU = st.u0 + time * st.speedU;
                     const pts = [];
                     let sumZ = 0;
+                    let behindAny = false;
                     for (let k = 0; k <= STREAM_SEGMENTS; k++) {
                         const f = k / STREAM_SEGMENTS;
                         const v = headV - (1 - f) * st.len;
@@ -1071,16 +1098,19 @@
                         const turb = Math.sin(time * 2.1 + st.turbPhase + f * 3.8) * st.turbAmp;
                         const rawP = airTorusPoint(u, v, st.tubeR, turb);
                         const pp = project(rawP.x, rawP.y, rawP.z);
+                        if (pp.behind) { behindAny = true; break; }
                         pts.push(pp);
                         sumZ += pp.z;
                     }
-                    drawList.push({
-                        z: sumZ / (STREAM_SEGMENTS + 1),
-                        type: 'stream',
-                        pts,
-                        width: st.width,
-                        alpha: st.alpha
-                    });
+                    if (!behindAny) {
+                        drawList.push({
+                            z: sumZ / (STREAM_SEGMENTS + 1),
+                            type: 'stream',
+                            pts,
+                            width: st.width,
+                            alpha: st.alpha
+                        });
+                    }
                 }
 
                 // 3. Motas de aire (dona + corriente rasante por toda la malla)
@@ -1091,13 +1121,15 @@
                         const u = pt.u0 + time * pt.speedU;
                         const rawP = airTorusPoint(u, v, pt.tubeR, Math.sin(time * 1.9 + i) * 0.018);
                         const pp = project(rawP.x, rawP.y, rawP.z);
+                        if (pp.behind) continue;
                         drawList.push({ z: pp.z - 0.01, type: 'particle', pp, radius: pt.radius, isBand: false });
                     } else {
                         const t = (pt.t0 + time * pt.speed) % 1;
                         const x = planeMinX + (planeMaxX - planeMinX) * t;
                         const s = samplePlane(x, pt.z, time);
                         const pp = project(x, s.y - 0.04, pt.z);
-                        drawList.push({ z: pp.z - 0.01, type: 'particle', pp, radius: pt.radius, isBand: true, fade: s.fade, presence: s.presence });
+                        if (pp.behind) continue;
+                        drawList.push({ z: pp.z - 0.01, type: 'particle', pp, radius: pt.radius, isBand: true, fade: s.fade * pp.nearFade, presence: s.presence });
                     }
                 }
 
