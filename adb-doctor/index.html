@@ -1271,9 +1271,32 @@
       display: flex;
       flex-direction: column;
       min-width: 0;
-      gap: 4px;
+      gap: 0;
     }
-    .cols-pane-lbl { font-size: 11.5px; color: #d8d8d8; }
+    .cols-pane-lbl { font-size: 11.5px; color: #d8d8d8; margin-bottom: 4px; }
+    .col-search-box {
+      display: flex;
+      align-items: stretch;
+      background: #2f2f2f;
+      border: 1px solid #6c6c6c;
+      height: 24px;
+      padding: 0 0 0 6px;
+      margin-bottom: -1px;
+      position: relative;
+      z-index: 1;
+    }
+    .col-search-box:focus-within { border-color: var(--win-accent); z-index: 2; }
+    .col-search-box input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: #f0f0f0;
+      font-size: 12px;
+      padding: 0 4px 0 0;
+    }
+    .col-search-box input::placeholder { color: #a0a0a0; }
     .cols-list {
       height: 270px;
       overflow: auto;
@@ -1298,7 +1321,7 @@
     }
     .cols-item:hover { background: #2c2c2c; }
     .cols-item.selected { background: #0f5da8; color: #fff; }
-    .cols-item.pinned::after { content: " (fija)"; color: #9c9c9c; font-size: 11px; }
+    .cols-item.pinned::after { content: " (fija)"; color: #9c9c9c; font-size: inherit; }
     .cols-item.selected.pinned::after { color: #d9ecff; }
     .cols-mid, .cols-order {
       display: flex;
@@ -1715,7 +1738,12 @@
       <div class="cols-grid">
         <div class="cols-pane">
           <span class="cols-pane-lbl">Columnas inactivas:</span>
-          <input id="colSearchInactive" class="win-input" type="search" placeholder="Buscar inactivas…" autocomplete="off">
+          <div class="col-search-box">
+            <input id="colSearchInactive" type="search" placeholder="Buscar inactivas…" autocomplete="off" spellcheck="false">
+            <button type="button" class="search-tog" id="btnColInactCase" title="Coincidir mayúsculas/minúsculas">Aa</button>
+            <button type="button" class="search-tog" id="btnColInactRegex" title="Expresión regular" aria-label="Expresión regular"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="2" y="10.5" width="3" height="3"/><rect x="9.8" y="2.4" width="1.4" height="7.6"/><rect x="9.8" y="2.4" width="1.4" height="7.6" transform="rotate(60 10.5 6.2)"/><rect x="9.8" y="2.4" width="1.4" height="7.6" transform="rotate(-60 10.5 6.2)"/></svg></button>
+            <button type="button" class="search-tog" id="btnColInactClear" title="Buscar / Limpiar" aria-label="Buscar o limpiar"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M9.8 1.7a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 1.3a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 0 1 0-6.4z"/><polygon points="6.4,8.6 7.4,9.6 2.9,14.1 1.9,13.1"/></svg></button>
+          </div>
           <div id="colListInactive" class="cols-list" role="listbox" aria-label="Columnas inactivas"></div>
         </div>
         <div class="cols-mid">
@@ -1724,7 +1752,12 @@
         </div>
         <div class="cols-pane">
           <span class="cols-pane-lbl">Columnas activas:</span>
-          <input id="colSearchActive" class="win-input" type="search" placeholder="Buscar activas…" autocomplete="off">
+          <div class="col-search-box">
+            <input id="colSearchActive" type="search" placeholder="Buscar activas…" autocomplete="off" spellcheck="false">
+            <button type="button" class="search-tog" id="btnColActCase" title="Coincidir mayúsculas/minúsculas">Aa</button>
+            <button type="button" class="search-tog" id="btnColActRegex" title="Expresión regular" aria-label="Expresión regular"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="2" y="10.5" width="3" height="3"/><rect x="9.8" y="2.4" width="1.4" height="7.6"/><rect x="9.8" y="2.4" width="1.4" height="7.6" transform="rotate(60 10.5 6.2)"/><rect x="9.8" y="2.4" width="1.4" height="7.6" transform="rotate(-60 10.5 6.2)"/></svg></button>
+            <button type="button" class="search-tog" id="btnColActClear" title="Buscar / Limpiar" aria-label="Buscar o limpiar"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M9.8 1.7a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 1.3a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 0 1 0-6.4z"/><polygon points="6.4,8.6 7.4,9.6 2.9,14.1 1.9,13.1"/></svg></button>
+          </div>
           <div id="colListActive" class="cols-list" role="listbox" aria-label="Columnas activas"></div>
         </div>
         <div class="cols-order">
@@ -5009,15 +5042,28 @@
       const byId = new Map(defs.map(d => [d.id, d]));
       let draftActive = [...(colConfig[group]?.active || defaultColGroup(defs).active)];
       let selInact = "", selAct = "";
+      let inactCase = false, inactRegex = false, actCase = false, actRegex = false;
       $("colSearchInactive").value = "";
       $("colSearchActive").value = "";
+      $("btnColInactCase").classList.remove("active");
+      $("btnColInactRegex").classList.remove("active");
+      $("btnColActCase").classList.remove("active");
+      $("btnColActRegex").classList.remove("active");
+
+      const matchColQuery = (text, query, caseSens, useRegex) => {
+        if (!query) return true;
+        if (useRegex) {
+          try { return new RegExp(query, caseSens ? "" : "i").test(text); } catch {}
+        }
+        return caseSens ? text.includes(query) : text.toLowerCase().includes(query.toLowerCase());
+      };
 
       const renderLists = () => {
-        const qI = ($("colSearchInactive").value || "").trim().toLowerCase();
-        const qA = ($("colSearchActive").value || "").trim().toLowerCase();
+        const qI = ($("colSearchInactive").value || "").trim();
+        const qA = ($("colSearchActive").value || "").trim();
         const activeSet = new Set(draftActive);
-        const inactDefs = defs.filter(d => !activeSet.has(d.id) && (!qI || d.fullName.toLowerCase().includes(qI))).sort((a, b) => a.fullName.localeCompare(b.fullName));
-        const actDefs = draftActive.map(id => byId.get(id)).filter(d => d && (!qA || d.fullName.toLowerCase().includes(qA)));
+        const inactDefs = defs.filter(d => !activeSet.has(d.id) && matchColQuery(d.fullName, qI, inactCase, inactRegex)).sort((a, b) => a.fullName.localeCompare(b.fullName));
+        const actDefs = draftActive.map(id => byId.get(id)).filter(d => d && matchColQuery(d.fullName, qA, actCase, actRegex));
 
         $("colListInactive").innerHTML = inactDefs.map(d => `<button type="button" class="cols-item${d.id === selInact ? " selected" : ""}" data-cid="${d.id}">${escHtml(d.fullName)}</button>`).join("");
         $("colListActive").innerHTML = actDefs.map(d => `<button type="button" class="cols-item${d.id === selAct ? " selected" : ""}${d.pinned ? " pinned" : ""}" data-cid="${d.id}">${escHtml(d.fullName)}</button>`).join("");
@@ -5043,6 +5089,12 @@
 
       $("colSearchInactive").oninput = renderLists;
       $("colSearchActive").oninput = renderLists;
+      $("btnColInactCase").onclick = () => { inactCase = !inactCase; $("btnColInactCase").classList.toggle("active", inactCase); renderLists(); };
+      $("btnColInactRegex").onclick = () => { inactRegex = !inactRegex; $("btnColInactRegex").classList.toggle("active", inactRegex); renderLists(); };
+      $("btnColInactClear").onclick = () => { if ($("colSearchInactive").value) { $("colSearchInactive").value = ""; renderLists(); } else $("colSearchInactive").focus(); };
+      $("btnColActCase").onclick = () => { actCase = !actCase; $("btnColActCase").classList.toggle("active", actCase); renderLists(); };
+      $("btnColActRegex").onclick = () => { actRegex = !actRegex; $("btnColActRegex").classList.toggle("active", actRegex); renderLists(); };
+      $("btnColActClear").onclick = () => { if ($("colSearchActive").value) { $("colSearchActive").value = ""; renderLists(); } else $("colSearchActive").focus(); };
       $("btnColShow").onclick = () => { if (selInact && !draftActive.includes(selInact)) { draftActive.push(selInact); selAct = selInact; selInact = ""; renderLists(); } };
       $("btnColHide").onclick = () => { const d = byId.get(selAct); if (d && !d.pinned) { draftActive = draftActive.filter(x => x !== selAct); selInact = selAct; selAct = ""; renderLists(); } };
       $("btnColUp").onclick = () => {
