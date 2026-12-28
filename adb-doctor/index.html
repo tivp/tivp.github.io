@@ -636,7 +636,7 @@
       border-bottom: 1px solid #2a2a2a;
     }
     #historyTable tr:nth-child(even) td { background: #222; }
-    #historyTable th:last-child, #historyTable td:last-child { text-align: center; }
+    #historyTable td:last-child { text-align: center; }
 
     /* Barra de estado inferior estilo System Informer */
     #siStatusBar {
@@ -5218,7 +5218,7 @@
       { id: "reversibility", label: "Reversibilidad", width: 110, min: 50 },
       { id: "status", label: "Estado", width: 90, min: 50 },
       { id: "detail", label: "Detalle", width: 460, min: 80 },
-      { id: "restore", label: "Restaurar", width: 96, min: 70 }
+      { id: "restore", label: "Ejecutar", width: 96, min: 70 }
     ];
     function loadHistoryColWidths() {
       const def = Object.fromEntries(HISTORY_COL_DEFS.map(d => [d.id, d.width]));
