@@ -1269,12 +1269,16 @@
             let sfxEnabled = true;
             let audioCtx = null;
 
-            let snake = [];
-            let prevSnake = [];
-            let worldSnake = [];
-            let prevWorldSnake = [];
+            const SEG_SPACING = 14;
+            const TURN_RATE = 11.5;
+            let snakeLen = 4;
+            let boxTrail = [];
+            let worldTrail = [];
+            let angle = 0;
             let dir = { x: 1, y: 0 };
-            let dirQueue = [];
+            let joyAngle = null;
+            let worldGraceTimer = 0;
+            const keysHeld = { up: false, down: false, left: false, right: false };
             let boxFood = { x: 10, y: 9 };
             let worldFood = null;
             let hexEaten = false;
@@ -1293,8 +1297,6 @@
             const domCooldown = new WeakMap();
 
             let lastTs = 0;
-            let stepAccum = 0;
-            let currentStepMs = 0.118;
             let animTime = 0;
             let screenShake = 0;
 
@@ -1483,16 +1485,20 @@
 
             function eatTextUnderHead(vx, vy) {
                 if (!textPrepared) return false;
+                const mx = vx + dir.x * 3;
+                const my = vy + dir.y * 3;
                 const probes = [
                     [vx, vy],
-                    [vx + dir.x * 10, vy + dir.y * 10],
-                    [vx - dir.x * 6, vy - dir.y * 6]
+                    [vx + dir.x * 7, vy + dir.y * 7],
+                    [vx - dir.y * 5, vy + dir.x * 5],
+                    [vx + dir.y * 5, vy - dir.x * 5]
                 ];
                 const checkedContainers = new Set();
-                const hitLeft = vx - 15;
-                const hitRight = vx + 15;
-                const hitTop = vy - 15;
-                const hitBottom = vy + 15;
+                const hitR = 12;
+                const hitLeft = mx - hitR;
+                const hitRight = mx + hitR;
+                const hitTop = my - hitR;
+                const hitBottom = my + hitR;
                 let ateAny = false;
 
                 for (const [px, py] of probes) {
@@ -1512,11 +1518,16 @@
                         const r = sp.getBoundingClientRect();
                         if (!r.width && !r.height) continue;
                         if (r.right < hitLeft || r.left > hitRight || r.bottom < hitTop || r.top > hitBottom) continue;
+                        const cx = r.left + r.width * 0.5;
+                        const cy = r.top + r.height * 0.5;
+                        const nearX = Math.max(r.left, Math.min(mx, r.right));
+                        const nearY = Math.max(r.top, Math.min(my, r.bottom));
+                        if (Math.hypot(mx - nearX, my - nearY) > hitR) continue;
 
                         sp.classList.add('eaten');
                         const col = getComputedStyle(sp).color || '#18181B';
-                        const docX = r.left + r.width * 0.5 + window.scrollX;
-                        const docY = r.top + r.height * 0.5 + window.scrollY;
+                        const docX = cx + window.scrollX;
+                        const docY = cy + window.scrollY;
                         spawnBurst(docX, docY, col, 4, true, 105, 220);
                         spawnBurst(docX, docY, '#FDE047', 2, true, 75, 160);
                         if (lettersEaten % 2 === 0) addPopup(docX, docY - 6, '+5', '#FDE047', true);
@@ -1595,11 +1606,99 @@
                 if (soundBtn) soundBtn.textContent = sfxEnabled ? 'SFX' : 'OFF';
             }
 
+            function shortestAngleDiff(from, to) {
+                let d = to - from;
+                while (d > Math.PI) d -= Math.PI * 2;
+                while (d < -Math.PI) d += Math.PI * 2;
+                return d;
+            }
+
+            function initLinearTrail(hx, hy, ang, count, spacing) {
+                const pts = [];
+                const cx = Math.cos(ang);
+                const sy = Math.sin(ang);
+                for (let i = 0; i < count + 2; i++) {
+                    pts.push({ x: hx - cx * i * spacing, y: hy - sy * i * spacing, brk: false });
+                }
+                return pts;
+            }
+
+            function sampleTrailSegments(trail, count, spacing) {
+                if (!trail.length) return [];
+                const out = [{ cx: trail[0].x, cy: trail[0].y, brk: false }];
+                let targetDist = spacing;
+                let accum = 0;
+                for (let i = 0; i < trail.length - 1 && out.length < count; i++) {
+                    const a = trail[i];
+                    const b = trail[i + 1];
+                    const segLen = Math.hypot(b.x - a.x, b.y - a.y);
+                    if (a.brk || segLen > TILE * 3.5) {
+                        out.push({ cx: b.x, cy: b.y, brk: true });
+                        accum = 0;
+                        targetDist = spacing;
+                        continue;
+                    }
+                    if (segLen < 0.001) continue;
+                    while (accum + segLen >= targetDist && out.length < count) {
+                        const t = (targetDist - accum) / segLen;
+                        out.push({ cx: a.x + (b.x - a.x) * t, cy: a.y + (b.y - a.y) * t, brk: false });
+                        targetDist += spacing;
+                    }
+                    accum += segLen;
+                }
+                return out;
+            }
+
+            function advanceTrail(trail, nx, ny, maxCount, spacing, wrapped) {
+                const head = trail[0];
+                if (!head || wrapped || Math.hypot(nx - head.x, ny - head.y) >= 1.5) {
+                    trail.unshift({ x: nx, y: ny, brk: !!wrapped });
+                } else {
+                    head.x = nx;
+                    head.y = ny;
+                }
+                const maxDist = (maxCount + 2) * spacing;
+                let accum = 0;
+                for (let i = 0; i < trail.length - 1; i++) {
+                    const a = trail[i];
+                    const b = trail[i + 1];
+                    const len = a.brk ? 0 : Math.hypot(b.x - a.x, b.y - a.y);
+                    accum += len > TILE * 3.5 ? spacing : len;
+                    if (accum > maxDist) {
+                        trail.length = i + 2;
+                        break;
+                    }
+                }
+                if (trail.length > 260) trail.length = 260;
+            }
+
+            function updateSteering(dt) {
+                let desired = null;
+                const kx = (keysHeld.right ? 1 : 0) - (keysHeld.left ? 1 : 0);
+                const ky = (keysHeld.down ? 1 : 0) - (keysHeld.up ? 1 : 0);
+                if (kx !== 0 || ky !== 0) {
+                    desired = Math.atan2(ky, kx);
+                } else if (joyAngle !== null) {
+                    desired = joyAngle;
+                }
+                if (desired !== null) {
+                    const diff = shortestAngleDiff(angle, desired);
+                    const maxTurn = TURN_RATE * dt;
+                    if (Math.abs(diff) <= maxTurn) angle = desired;
+                    else angle += Math.sign(diff) * maxTurn;
+                }
+                dir.x = Math.cos(angle);
+                dir.y = Math.sin(angle);
+            }
+
             function spawnBoxFood() {
+                const segs = sampleTrailSegments(boxTrail, snakeLen, SEG_SPACING);
                 for (let t = 0; t < 200; t++) {
                     const x = 1 + Math.floor(Math.random() * (cols - 2));
                     const y = 1 + Math.floor(Math.random() * (rows - 2));
-                    if (!snake.some(s => s.x === x && s.y === y)) {
+                    const fx = (x + 0.5) * TILE;
+                    const fy = (y + 0.5) * TILE;
+                    if (!segs.some(s => Math.hypot(s.cx - fx, s.cy - fy) < 22)) {
                         boxFood = { x, y };
                         return;
                     }
@@ -1651,31 +1750,19 @@
                 popups = [];
                 worldFood = null;
                 happyTimer = 0;
+                worldGraceTimer = 0;
+                keysHeld.up = keysHeld.down = keysHeld.left = keysHeld.right = false;
                 restoreEatenText();
                 restoreHexIcon();
+                angle = 0;
                 dir = { x: 1, y: 0 };
-                dirQueue = [];
-                const cx = Math.floor(cols / 2);
-                const cy = Math.floor(rows / 2);
-                snake = [
-                    { x: cx, y: cy },
-                    { x: cx - 1, y: cy },
-                    { x: cx - 2, y: cy },
-                    { x: cx - 3, y: cy }
-                ];
-                prevSnake = cloneArr(snake);
+                snakeLen = 4;
+                boxTrail = initLinearTrail(canvas.width * 0.5, canvas.height * 0.5, angle, snakeLen, SEG_SPACING);
+                worldTrail = [];
                 mode = 'box';
-                stepAccum = 0;
                 spawnBoxFood();
                 playTone(440, 0.08, 'square', 0.04, 660);
                 updateUi();
-            }
-
-            function queueDir(nx, ny) {
-                const ref = dirQueue.length ? dirQueue[dirQueue.length - 1] : dir;
-                if (ref.x === nx && ref.y === ny) return;
-                if (ref.x === -nx && ref.y === -ny) return;
-                if (dirQueue.length < 2) dirQueue.push({ x: nx, y: ny });
             }
 
             function escapeToWorld(breachX, breachY) {
@@ -1693,18 +1780,19 @@
                 spawnBurst(ox + burstX * scaleX, oy + burstY * scaleY, '#FF5500', 18, true, 195, 280);
                 addPopup(ox + burstX * scaleX, oy + burstY * scaleY - 12, '¡LIBRE!', '#FDE047', true);
 
-                worldSnake = snake.map(seg => ({
-                    x: Math.round((ox + seg.x * TILE * scaleX) / TILE) * TILE,
-                    y: Math.round((oy + seg.y * TILE * scaleY) / TILE) * TILE
+                worldTrail = boxTrail.map(pt => ({
+                    x: ox + pt.x * scaleX,
+                    y: oy + pt.y * scaleY,
+                    brk: !!pt.brk
                 }));
-                prevWorldSnake = cloneArr(worldSnake);
-                worldSnake.unshift({
-                    x: worldSnake[0].x + dir.x * TILE,
-                    y: worldSnake[0].y + dir.y * TILE
-                });
-                prevWorldSnake.unshift({ x: prevWorldSnake[0].x, y: prevWorldSnake[0].y });
+                if (worldTrail.length) {
+                    const outX = worldTrail[0].x + dir.x * (TILE * 1.15);
+                    const outY = worldTrail[0].y + dir.y * (TILE * 1.15);
+                    worldTrail.unshift({ x: outX, y: outY, brk: false });
+                }
 
                 mode = 'world';
+                worldGraceTimer = 0.45;
                 prepareEdibleText();
                 happyTimer = 0.7;
                 screenShake = 8;
@@ -1790,66 +1878,85 @@
 
             function returnToBox() {
                 if (mode !== 'world' && mode !== 'paused') return;
-                const keepLen = Math.max(4, Math.min(18, worldSnake.length || snake.length || 4));
-                const cx = Math.floor(cols / 2);
-                const cy = Math.floor(rows / 2);
-                snake = [];
-                for (let i = 0; i < keepLen; i++) {
-                    snake.push({ x: Math.max(1, cx - i), y: cy });
-                }
-                prevSnake = cloneArr(snake);
+                snakeLen = Math.max(4, Math.min(18, snakeLen || 4));
+                angle = 0;
                 dir = { x: 1, y: 0 };
-                dirQueue = [];
+                boxTrail = initLinearTrail(canvas.width * 0.5, canvas.height * 0.5, angle, snakeLen, SEG_SPACING);
                 worldFood = null;
                 mode = 'box';
-                stepAccum = 0;
                 spawnBoxFood();
                 playTone(520, 0.09, 'square', 0.04, 340);
                 updateUi();
             }
 
-            function stepBox() {
-                prevSnake = cloneArr(snake);
-                if (dirQueue.length) dir = dirQueue.shift();
-                const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
-                const hitWall = head.x <= 0 || head.x >= cols - 1 || head.y <= 0 || head.y >= rows - 1;
+            function canBreachBorder(bx, by) {
+                for (let dx = -1; dx <= 1; dx++) {
+                    for (let dy = -1; dy <= 1; dy++) {
+                        if (Math.abs(dx) + Math.abs(dy) > 1) continue;
+                        const k = cellKey(bx + dx, by + dy);
+                        if (crackCells.has(k) || breaches.has(k)) return [bx + dx, by + dy];
+                    }
+                }
+                return null;
+            }
 
-                if (hitWall) {
-                    const isCrack = crackCells.has(cellKey(head.x, head.y));
-                    const isOpen = breaches.has(cellKey(head.x, head.y));
-                    if (isCrack || isOpen || score >= 10) {
-                        escapeToWorld(head.x, head.y);
+            function updateBox(dt) {
+                if (!boxTrail.length) return;
+                updateSteering(dt);
+                const spd = Math.min(245, 172 + score * 0.32);
+                const nx = boxTrail[0].x + dir.x * spd * dt;
+                const ny = boxTrail[0].y + dir.y * spd * dt;
+
+                const minX = TILE + 9;
+                const maxX = canvas.width - TILE - 9;
+                const minY = TILE + 9;
+                const maxY = canvas.height - TILE - 9;
+                if (nx <= minX || nx >= maxX || ny <= minY || ny >= maxY) {
+                    let bx = Math.max(0, Math.min(cols - 1, Math.floor(nx / TILE)));
+                    let by = Math.max(0, Math.min(rows - 1, Math.floor(ny / TILE)));
+                    if (nx <= minX) bx = 0;
+                    else if (nx >= maxX) bx = cols - 1;
+                    if (ny <= minY) by = 0;
+                    else if (ny >= maxY) by = rows - 1;
+                    const nearBreach = canBreachBorder(bx, by);
+                    if (nearBreach || score >= 10) {
+                        const [tx, ty] = nearBreach || [bx, by];
+                        escapeToWorld(tx, ty);
                         return;
                     }
                     mode = 'gameover';
                     screenShake = 8;
-                    spawnBurst((snake[0].x + 0.5) * TILE, (snake[0].y + 0.5) * TILE, '#EF4444', 18, false, 165, 280);
+                    spawnBurst(boxTrail[0].x, boxTrail[0].y, '#EF4444', 18, false, 165, 280);
                     playTone(190, 0.28, 'sawtooth', 0.055, 70);
                     updateUi();
                     return;
                 }
 
-                if (snake.some(s => s.x === head.x && s.y === head.y)) {
-                    mode = 'gameover';
-                    screenShake = 8;
-                    spawnBurst((head.x + 0.5) * TILE, (head.y + 0.5) * TILE, '#EF4444', 16, false, 155, 280);
-                    playTone(190, 0.28, 'sawtooth', 0.055, 70);
-                    updateUi();
-                    return;
+                advanceTrail(boxTrail, nx, ny, snakeLen, SEG_SPACING, false);
+                const segs = sampleTrailSegments(boxTrail, snakeLen, SEG_SPACING);
+                for (let i = 5; i < segs.length; i++) {
+                    if (Math.hypot(nx - segs[i].cx, ny - segs[i].cy) < 11.5) {
+                        mode = 'gameover';
+                        screenShake = 8;
+                        spawnBurst(nx, ny, '#EF4444', 16, false, 155, 280);
+                        playTone(190, 0.28, 'sawtooth', 0.055, 70);
+                        updateUi();
+                        return;
+                    }
                 }
 
-                snake.unshift(head);
-                if (head.x === boxFood.x && head.y === boxFood.y) {
+                const fx = (boxFood.x + 0.5) * TILE;
+                const fy = (boxFood.y + 0.5) * TILE;
+                if (Math.hypot(nx - fx, ny - fy) < 17) {
                     score += 10;
+                    snakeLen = Math.min(44, snakeLen + 1);
                     happyTimer = 0.45;
-                    spawnBurst((head.x + 0.5) * TILE, (head.y + 0.5) * TILE, '#FF5500', 10, false, 125, 210);
-                    spawnBurst((head.x + 0.5) * TILE, (head.y + 0.5) * TILE, '#FDE047', 6, false, 95, 160);
-                    addPopup((head.x + 0.5) * TILE, head.y * TILE, '+10', '#FDE047', false);
+                    spawnBurst(fx, fy, '#FF5500', 10, false, 125, 210);
+                    spawnBurst(fx, fy, '#FDE047', 6, false, 95, 160);
+                    addPopup(fx, fy - 8, '+10', '#FDE047', false);
                     playTone(587, 0.06, 'square', 0.04, 880);
                     spawnBoxFood();
                     updateUi();
-                } else {
-                    snake.pop();
                 }
             }
 
@@ -1868,33 +1975,34 @@
                 spawnBurst(docX, docY, '#FF8A3D', 4, true, 85, 180);
             }
 
-            function stepWorld() {
-                prevWorldSnake = cloneArr(worldSnake);
-                if (dirQueue.length) dir = dirQueue.shift();
+            function updateWorld(dt) {
+                if (!worldTrail.length) return;
+                if (worldGraceTimer > 0) worldGraceTimer = Math.max(0, worldGraceTimer - dt);
+                updateSteering(dt);
                 const docW = Math.max(document.documentElement.scrollWidth, window.innerWidth);
                 const docH = Math.max(document.documentElement.scrollHeight, window.innerHeight);
+                const spd = Math.min(275, 205 + score * 0.25);
 
-                let nx = worldSnake[0].x + dir.x * TILE;
-                let ny = worldSnake[0].y + dir.y * TILE;
+                let nx = worldTrail[0].x + dir.x * spd * dt;
+                let ny = worldTrail[0].y + dir.y * spd * dt;
+                let wrapped = false;
 
-                if (nx < 0) nx = Math.floor((docW - TILE) / TILE) * TILE;
-                else if (nx > docW - TILE) nx = 0;
-                if (ny < 0) ny = Math.floor((docH - TILE) / TILE) * TILE;
-                else if (ny > docH - TILE) ny = 0;
+                if (nx < 0) { nx += docW; wrapped = true; }
+                else if (nx > docW) { nx -= docW; wrapped = true; }
+                if (ny < 0) { ny += docH; wrapped = true; }
+                else if (ny > docH) { ny -= docH; wrapped = true; }
 
-                const head = { x: nx, y: ny };
-                worldSnake.unshift(head);
+                advanceTrail(worldTrail, nx, ny, snakeLen, SEG_SPACING, wrapped);
 
-                const vx = head.x + TILE * 0.5 - window.scrollX;
-                const vy = head.y + TILE * 0.5 - window.scrollY;
+                const vx = nx - window.scrollX;
+                const vy = ny - window.scrollY;
 
                 // Easter Egg principal: ¿Se comió el hexágono del logo en el navbar?
                 if (hexEl && !hexEaten) {
                     const hr = hexEl.getBoundingClientRect();
                     if (hr.width > 0 && hr.height > 0) {
-                        const pad = 16;
+                        const pad = 13;
                         if (vx >= hr.left - pad && vx <= hr.right + pad && vy >= hr.top - pad && vy <= hr.bottom + pad) {
-                            worldSnake.pop();
                             triggerHexVictory(hr);
                             return;
                         }
@@ -1902,51 +2010,54 @@
                 }
 
                 // Permitir volver a entrar a la cajita por el hueco roto
-                const rect = canvas.getBoundingClientRect();
-                const ox = rect.left + window.scrollX;
-                const oy = rect.top + window.scrollY;
-                const scaleX = rect.width / canvas.width;
-                const scaleY = rect.height / canvas.height;
-                const cellX = Math.floor(((head.x + TILE * 0.5 - ox) / scaleX) / TILE);
-                const cellY = Math.floor(((head.y + TILE * 0.5 - oy) / scaleY) / TILE);
-                if (cellX > 0 && cellX < cols - 1 && cellY > 0 && cellY < rows - 1 && worldSnake.length > 4) {
-                    const prev = worldSnake[1];
-                    const prevCX = Math.floor(((prev.x + TILE * 0.5 - ox) / scaleX) / TILE);
-                    const prevCY = Math.floor(((prev.y + TILE * 0.5 - oy) / scaleY) / TILE);
-                    if (breaches.has(cellKey(prevCX, prevCY))) {
-                        returnToBox();
-                        return;
+                if (worldGraceTimer <= 0 && snakeLen > 4) {
+                    const rect = canvas.getBoundingClientRect();
+                    const ox = rect.left + window.scrollX;
+                    const oy = rect.top + window.scrollY;
+                    const scaleX = rect.width / canvas.width;
+                    const scaleY = rect.height / canvas.height;
+                    const cellX = Math.floor(((nx - ox) / scaleX) / TILE);
+                    const cellY = Math.floor(((ny - oy) / scaleY) / TILE);
+                    if (cellX > 0 && cellX < cols - 1 && cellY > 0 && cellY < rows - 1) {
+                        const prev = worldTrail[Math.min(2, worldTrail.length - 1)];
+                        const prevCX = Math.floor(((prev.x - ox) / scaleX) / TILE);
+                        const prevCY = Math.floor(((prev.y - oy) / scaleY) / TILE);
+                        if (breaches.has(cellKey(prevCX, prevCY))) {
+                            returnToBox();
+                            return;
+                        }
                     }
                 }
 
-                // Comer letras reales del texto del HTML (+5 c/u y crecimiento gradual!)
+                // Comer letras reales del texto del HTML con precisión milimétrica
                 eatTextUnderHead(vx, vy);
 
                 // Manzana dorada en el HTML (+20 bonus!)
-                if (worldFood && Math.abs(head.x - worldFood.x) < TILE * 1.15 && Math.abs(head.y - worldFood.y) < TILE * 1.15) {
+                if (worldFood && Math.hypot(nx - (worldFood.x + TILE * 0.5), ny - (worldFood.y + TILE * 0.5)) < 20) {
                     score += 20;
+                    snakeLen = Math.min(44, snakeLen + 1);
                     happyTimer = 0.55;
-                    spawnBurst(head.x + TILE * 0.5, head.y + TILE * 0.5, '#FDE047', 14, true, 165, 220);
-                    spawnBurst(head.x + TILE * 0.5, head.y + TILE * 0.5, '#4ADE80', 8, true, 110, 180);
-                    addPopup(head.x + TILE * 0.5, head.y, '+20', '#FDE047', true);
+                    spawnBurst(worldFood.x + TILE * 0.5, worldFood.y + TILE * 0.5, '#FDE047', 14, true, 165, 220);
+                    spawnBurst(worldFood.x + TILE * 0.5, worldFood.y + TILE * 0.5, '#4ADE80', 8, true, 110, 180);
+                    addPopup(worldFood.x + TILE * 0.5, worldFood.y, '+20', '#FDE047', true);
                     playTone(740, 0.07, 'square', 0.045, 1100);
                     spawnWorldFood();
                     updateUi();
-                } else if (growCredit > 0 && worldSnake.length < 42) {
+                } else if (growCredit > 0 && snakeLen < 44) {
+                    snakeLen += 1;
                     growCredit -= 1;
-                } else {
-                    worldSnake.pop();
                 }
 
-                // Auto-scroll suave para explorar todo el HTML desde el hero hasta donaciones
+                // Auto-scroll continuo y suave para explorar todo el HTML
                 const margin = 76;
+                const scrollStep = Math.max(spd * 1.15, 240) * dt;
                 if (vy < margin && window.scrollY > 0) {
-                    window.scrollBy({ top: -TILE * 2.4, behavior: 'auto' });
+                    window.scrollBy({ top: -scrollStep, behavior: 'auto' });
                 } else if (vy > window.innerHeight - margin && window.scrollY + window.innerHeight < docH) {
-                    window.scrollBy({ top: TILE * 2.4, behavior: 'auto' });
+                    window.scrollBy({ top: scrollStep, behavior: 'auto' });
                 }
 
-                nudgeDomUnder(vx, vy, head.x + TILE * 0.5, head.y + TILE * 0.5);
+                nudgeDomUnder(vx, vy, nx, ny);
             }
 
             // Ladrillo biselado estilo templo Nitrome con remaches y grietas brillantes
@@ -2032,154 +2143,160 @@
                 return out;
             }
 
-            // Serpiente estilo Nitrome: cuerpo tubular conectado cel-shaded + cabeza expresiva
-            function drawNitromeSnake(c, segs, offsetX, offsetY, withShadow) {
+            // Serpiente estilo Nitrome: cuerpo fluido 360° cel-shaded + cabeza rotada expresiva
+            function drawNitromeSnake(c, segs, offsetX, offsetY, withShadow, headAngle) {
                 if (!segs.length) return;
+                const TWO_PI = Math.PI * 2;
+                const baseR = 9.5;
 
                 // 1. Sombra proyectada cuando anda libre por el HTML
                 if (withShadow) {
                     c.fillStyle = 'rgba(35, 25, 66, 0.22)';
                     for (let i = segs.length - 1; i >= 0; i--) {
-                        const sx = segs[i].px - offsetX + 2;
-                        const sy = segs[i].py - offsetY + 5;
-                        c.fillRect(sx, sy, TILE, TILE);
+                        const sx = segs[i].cx - offsetX + 2;
+                        const sy = segs[i].cy - offsetY + 5;
+                        const r = i === 0 ? baseR + 1.5 : (i === segs.length - 1 ? baseR - 2.5 : baseR);
+                        c.beginPath();
+                        c.arc(sx, sy, r, 0, TWO_PI);
+                        c.fill();
                     }
                 }
 
                 // 2. Silueta exterior unificada (contorno morado-índigo Nitrome)
                 c.fillStyle = INK;
                 for (let i = segs.length - 1; i >= 0; i--) {
-                    const sx = segs[i].px - offsetX;
-                    const sy = segs[i].py - offsetY;
-                    const pad = i === 0 ? -1 : (i === segs.length - 1 ? 3 : 0);
-                    c.fillRect(sx + pad, sy + pad, TILE - pad * 2, TILE - pad * 2);
-                    if (i > 0) {
+                    const sx = segs[i].cx - offsetX;
+                    const sy = segs[i].cy - offsetY;
+                    const isTail = i === segs.length - 1;
+                    const r = i === 0 ? baseR + 2 : (isTail ? baseR - 1.5 : baseR + 1);
+                    c.beginPath();
+                    c.arc(sx, sy, r, 0, TWO_PI);
+                    c.fill();
+                    if (i > 0 && !segs[i].brk) {
                         const prev = segs[i - 1];
-                        const dx = prev.px - segs[i].px;
-                        const dy = prev.py - segs[i].py;
-                        if (Math.hypot(dx, dy) < TILE * 2.2) {
-                            const mx = (sx + (prev.px - offsetX)) * 0.5;
-                            const my = (sy + (prev.py - offsetY)) * 0.5;
-                            c.fillRect(mx + 1, my + 1, TILE - 2, TILE - 2);
+                        if (Math.hypot(prev.cx - segs[i].cx, prev.cy - segs[i].cy) < TILE * 2.5) {
+                            const mx = (sx + (prev.cx - offsetX)) * 0.5;
+                            const my = (sy + (prev.cy - offsetY)) * 0.5;
+                            c.beginPath();
+                            c.arc(mx, my, baseR + 0.5, 0, TWO_PI);
+                            c.fill();
                         }
                     }
                 }
 
-                // 3. Relleno cel-shaded conectado (3 tonos esmeralda/lima + panza/brillos dorados)
+                // 3. Relleno cel-shaded conectado (3 tonos esmeralda/lima + escamas doradas)
                 for (let i = segs.length - 1; i >= 1; i--) {
-                    const sx = segs[i].px - offsetX;
-                    const sy = segs[i].py - offsetY;
+                    const sx = segs[i].cx - offsetX;
+                    const sy = segs[i].cy - offsetY;
                     const isTail = i === segs.length - 1;
-                    const inset = isTail ? 5 : 2;
-                    const sz = TILE - inset * 2;
-                    // Base oscura verde
+                    const r = isTail ? baseR - 3.5 : baseR - 1.5;
+
+                    if (!segs[i].brk) {
+                        const prev = segs[i - 1];
+                        if (Math.hypot(prev.cx - segs[i].cx, prev.cy - segs[i].cy) < TILE * 2.5) {
+                            const mx = (sx + (prev.cx - offsetX)) * 0.5;
+                            const my = (sy + (prev.cy - offsetY)) * 0.5;
+                            c.fillStyle = '#22C55E';
+                            c.beginPath();
+                            c.arc(mx, my, baseR - 2, 0, TWO_PI);
+                            c.fill();
+                        }
+                    }
+
                     c.fillStyle = i % 2 === 0 ? '#15803D' : '#16A34A';
-                    c.fillRect(sx + inset, sy + inset, sz, sz);
-                    // Cuerpo vibrante
+                    c.beginPath();
+                    c.arc(sx, sy, r, 0, TWO_PI);
+                    c.fill();
+
                     c.fillStyle = i % 2 === 0 ? '#22C55E' : '#4ADE80';
-                    c.fillRect(sx + inset, sy + inset, sz, Math.max(2, sz - 4));
-                    // Escama dorsal amarillo-lima
+                    c.beginPath();
+                    c.arc(sx, sy - 1, Math.max(2, r - 1), 0, TWO_PI);
+                    c.fill();
+
                     if (!isTail) {
                         c.fillStyle = i % 2 === 0 ? '#BEF264' : '#FDE047';
-                        c.fillRect(sx + 6, sy + 5, TILE - 12, 4);
+                        c.fillRect(sx - 3, sy - 4, 6, 3.5);
                         c.fillStyle = '#ECFCCB';
-                        c.fillRect(sx + 7, sy + 5, 3, 2);
-                    }
-                    // Puente entre segmentos para aspecto tubular continuo
-                    const prev = segs[i - 1];
-                    const dx = prev.px - segs[i].px;
-                    const dy = prev.py - segs[i].py;
-                    if (Math.hypot(dx, dy) < TILE * 2.2) {
-                        const mx = (sx + (prev.px - offsetX)) * 0.5;
-                        const my = (sy + (prev.py - offsetY)) * 0.5;
-                        c.fillStyle = '#22C55E';
-                        c.fillRect(mx + 3, my + 3, TILE - 6, TILE - 6);
-                        c.fillStyle = '#86EFAC';
-                        c.fillRect(mx + 4, my + 3, TILE - 8, 4);
+                        c.fillRect(sx - 2, sy - 4, 2.5, 1.5);
                     }
                 }
 
-                // 4. Cabeza expresiva Nitrome (más ancha, rubor, ojos grandes, lengua bifurcada)
-                const hx = segs[0].px - offsetX;
-                const hy = segs[0].py - offsetY;
+                // 4. Cabeza expresiva Nitrome rotada exactamente hacia el ángulo de movimiento
+                const hx = segs[0].cx - offsetX;
+                const hy = segs[0].cy - offsetY;
+                c.save();
+                c.translate(hx, hy);
+                c.rotate(headAngle || 0);
 
-                // Lengüita roja bifurcada animada
+                // Lengüita roja bifurcada animada apuntando al frente (+X)
                 if (mode !== 'gameover' && (Math.sin(animTime * 9.5) > 0.15 || happyTimer > 0)) {
                     c.fillStyle = '#EF4444';
-                    if (dir.x === 1) {
-                        c.fillRect(hx + TILE, hy + 9, 5, 2);
-                        c.fillRect(hx + TILE + 4, hy + 7, 2, 2);
-                        c.fillRect(hx + TILE + 4, hy + 11, 2, 2);
-                    } else if (dir.x === -1) {
-                        c.fillRect(hx - 5, hy + 9, 5, 2);
-                        c.fillRect(hx - 6, hy + 7, 2, 2);
-                        c.fillRect(hx - 6, hy + 11, 2, 2);
-                    } else if (dir.y === 1) {
-                        c.fillRect(hx + 9, hy + TILE, 2, 5);
-                        c.fillRect(hx + 7, hy + TILE + 4, 2, 2);
-                        c.fillRect(hx + 11, hy + TILE + 4, 2, 2);
-                    } else {
-                        c.fillRect(hx + 9, hy - 5, 2, 5);
-                        c.fillRect(hx + 7, hy - 6, 2, 2);
-                        c.fillRect(hx + 11, hy - 6, 2, 2);
-                    }
+                    c.fillRect(9, -1.2, 6, 2.4);
+                    c.fillRect(14, -3.4, 2.2, 2.2);
+                    c.fillRect(14, 1.2, 2.2, 2.2);
                 }
 
-                // Relleno cabeza cel-shaded
+                // Base y brillo cel-shaded de la cabeza
                 c.fillStyle = '#15803D';
-                c.fillRect(hx + 1, hy + 1, TILE - 2, TILE - 2);
+                c.beginPath();
+                c.arc(0, 0, 9.5, 0, TWO_PI);
+                c.fill();
                 c.fillStyle = '#22C55E';
-                c.fillRect(hx + 1, hy + 1, TILE - 2, TILE - 5);
+                c.beginPath();
+                c.arc(-0.5, -1, 8.3, 0, TWO_PI);
+                c.fill();
                 c.fillStyle = '#86EFAC';
-                c.fillRect(hx + 2, hy + 1, TILE - 4, 5);
+                c.beginPath();
+                c.arc(-1, -3.5, 5.2, 0, TWO_PI);
+                c.fill();
                 c.fillStyle = '#ECFCCB';
-                c.fillRect(hx + 4, hy + 2, 4, 2);
+                c.fillRect(-3, -6.5, 4, 2);
 
                 // Mejillas rosadas Nitrome
                 c.fillStyle = '#FB7185';
-                if (dir.x >= 0) { c.fillRect(hx + 3, hy + 13, 3, 2); c.fillRect(hx + 14, hy + 13, 3, 2); }
-                else { c.fillRect(hx + 3, hy + 13, 3, 2); c.fillRect(hx + 14, hy + 13, 3, 2); }
+                c.fillRect(2, -7.2, 2.8, 2);
+                c.fillRect(2, 5.2, 2.8, 2);
 
-                // Ojos grandes expresivos
-                const ex1 = dir.x === -1 ? 2 : (dir.x === 1 ? 10 : 3);
-                const ey1 = dir.y === -1 ? 2 : (dir.y === 1 ? 10 : 4);
-                const ex2 = dir.x === 0 ? 11 : ex1;
-                const ey2 = dir.y === 0 ? 11 : ey1;
-
+                // Ojos grandes expresivos orientados al frente
+                const eyeCoords = [[3.2, -4.4], [3.2, 4.4]];
                 if (mode === 'gameover') {
                     c.fillStyle = INK;
-                    [[ex1, ey1], [ex2, ey2]].forEach(([ex, ey]) => {
-                        c.fillRect(hx + ex, hy + ey, 2, 2);
-                        c.fillRect(hx + ex + 4, hy + ey, 2, 2);
-                        c.fillRect(hx + ex + 2, hy + ey + 2, 2, 2);
-                        c.fillRect(hx + ex, hy + ey + 4, 2, 2);
-                        c.fillRect(hx + ex + 4, hy + ey + 4, 2, 2);
+                    eyeCoords.forEach(([ex, ey]) => {
+                        c.fillRect(ex - 2.5, ey - 2.5, 1.8, 1.8);
+                        c.fillRect(ex + 0.7, ey - 2.5, 1.8, 1.8);
+                        c.fillRect(ex - 0.9, ey - 0.9, 1.8, 1.8);
+                        c.fillRect(ex - 2.5, ey + 0.7, 1.8, 1.8);
+                        c.fillRect(ex + 0.7, ey + 0.7, 1.8, 1.8);
                     });
                 } else if (happyTimer > 0) {
                     c.fillStyle = INK;
-                    [[ex1, ey1], [ex2, ey2]].forEach(([ex, ey]) => {
-                        c.fillRect(hx + ex, hy + ey + 2, 2, 2);
-                        c.fillRect(hx + ex + 2, hy + ey, 2, 2);
-                        c.fillRect(hx + ex + 4, hy + ey + 2, 2, 2);
+                    eyeCoords.forEach(([ex, ey]) => {
+                        c.fillRect(ex - 2, ey + 0.5, 2, 1.8);
+                        c.fillRect(ex - 0.2, ey - 1.5, 2, 1.8);
+                        c.fillRect(ex + 1.4, ey + 0.5, 2, 1.8);
                     });
                 } else if (isBlinking) {
                     c.fillStyle = INK;
-                    c.fillRect(hx + ex1, hy + ey1 + 2, 6, 2);
-                    c.fillRect(hx + ex2, hy + ey2 + 2, 6, 2);
+                    eyeCoords.forEach(([ex, ey]) => { c.fillRect(ex - 2.2, ey - 0.8, 5, 1.8); });
                 } else {
-                    [[ex1, ey1], [ex2, ey2]].forEach(([ex, ey]) => {
+                    eyeCoords.forEach(([ex, ey]) => {
                         c.fillStyle = INK;
-                        c.fillRect(hx + ex - 1, hy + ey - 1, 8, 8);
+                        c.beginPath();
+                        c.arc(ex, ey, 3.6, 0, TWO_PI);
+                        c.fill();
                         c.fillStyle = '#FFFFFF';
-                        c.fillRect(hx + ex, hy + ey, 6, 6);
-                        const ox = dir.x > 0 ? 2 : (dir.x < 0 ? 0 : 1);
-                        const oy = dir.y > 0 ? 2 : (dir.y < 0 ? 0 : 1);
+                        c.beginPath();
+                        c.arc(ex, ey, 2.7, 0, TWO_PI);
+                        c.fill();
                         c.fillStyle = INK;
-                        c.fillRect(hx + ex + 1 + ox, hy + ey + 1 + oy, 3, 3);
+                        c.beginPath();
+                        c.arc(ex + 1.0, ey, 1.4, 0, TWO_PI);
+                        c.fill();
                         c.fillStyle = '#FFFFFF';
-                        c.fillRect(hx + ex + 1 + ox, hy + ey + 1 + oy, 1, 1);
+                        c.fillRect(ex + 0.6, ey - 1.1, 1.0, 1.0);
                     });
                 }
+                c.restore();
             }
 
             function drawPixelRects(ox, oy, p, rects) {
@@ -2288,14 +2405,10 @@
 
                 if (mode !== 'world' && mode !== 'victory') {
                     if (mode !== 'idle') drawApple(ctx, boxFood.x * TILE, boxFood.y * TILE, false);
-                    const interpAlpha = mode === 'box' ? Math.min(1, stepAccum / currentStepMs) : 1;
-                    const baseSnake = snake.length ? snake : [
-                        { x: Math.floor(cols / 2), y: Math.floor(rows / 2) },
-                        { x: Math.floor(cols / 2) - 1, y: Math.floor(rows / 2) },
-                        { x: Math.floor(cols / 2) - 2, y: Math.floor(rows / 2) }
-                    ];
-                    const basePrev = prevSnake.length ? prevSnake : baseSnake;
-                    drawNitromeSnake(ctx, buildInterpPixels(baseSnake, basePrev, interpAlpha, true), 0, 0, false);
+                    const baseTrail = boxTrail.length
+                        ? boxTrail
+                        : initLinearTrail(canvas.width * 0.5, canvas.height * 0.5, 0, 4, SEG_SPACING);
+                    drawNitromeSnake(ctx, sampleTrailSegments(baseTrail, snakeLen, SEG_SPACING), 0, 0, false, angle);
                 }
 
                 for (const p of particles) {
@@ -2379,12 +2492,12 @@
                 const sy = window.scrollY;
 
                 // Destellos dorados sutiles alrededor del hexágono objetivo cuando la serpiente está libre
-                if (mode === 'world' && hexEl && !hexEaten && worldSnake.length) {
+                if (mode === 'world' && hexEl && !hexEaten && worldTrail.length) {
                     const hr = hexEl.getBoundingClientRect();
                     if (hr.width > 0 && hr.top > -40 && hr.bottom < window.innerHeight + 40) {
                         const hx = hr.left + hr.width * 0.5;
                         const hy = hr.top + hr.height * 0.5;
-                        const dist = Math.hypot((worldSnake[0].x - sx) - hx, (worldSnake[0].y - sy) - hy);
+                        const dist = Math.hypot((worldTrail[0].x - sx) - hx, (worldTrail[0].y - sy) - hy);
                         if (dist < 280) {
                             const r = 18 + Math.sin(animTime * 9) * 3;
                             wCtx.fillStyle = '#FDE047';
@@ -2397,9 +2510,8 @@
                 }
 
                 if (mode === 'world' && worldFood) drawApple(wCtx, worldFood.x - sx, worldFood.y - sy, true);
-                if (worldSnake.length) {
-                    const interpAlpha = mode === 'world' ? Math.min(1, stepAccum / currentStepMs) : 1;
-                    drawNitromeSnake(wCtx, buildInterpPixels(worldSnake, prevWorldSnake.length ? prevWorldSnake : worldSnake, interpAlpha, false), sx, sy, true);
+                if (worldTrail.length) {
+                    drawNitromeSnake(wCtx, sampleTrailSegments(worldTrail, snakeLen, SEG_SPACING), sx, sy, true, angle);
                 }
 
                 for (const p of particles) {
@@ -2438,15 +2550,8 @@
                     else { isBlinking = true; blinkTimer = 0.14; }
                 }
 
-                if (mode === 'box' || mode === 'world') {
-                    currentStepMs = Math.max(0.068, 0.118 - Math.min(score, 200) * 0.00022);
-                    stepAccum += dt;
-                    while (stepAccum >= currentStepMs && (mode === 'box' || mode === 'world')) {
-                        stepAccum -= currentStepMs;
-                        if (mode === 'box') stepBox();
-                        else stepWorld();
-                    }
-                }
+                if (mode === 'box') updateBox(dt);
+                else if (mode === 'world') updateWorld(dt);
 
                 for (let i = particles.length - 1; i >= 0; i--) {
                     const p = particles[i];
@@ -2467,17 +2572,17 @@
                 requestAnimationFrame(tick);
             }
 
-            // Controles PC: Flechas + WASD + Enter/Espacio + ESC
+            // Controles PC: Flechas + WASD libres (8 direcciones con giro suave 360°) + Enter/Espacio + ESC
             document.addEventListener('keydown', (e) => {
                 const k = e.key;
                 const isNavKey = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(k);
+                if (k === 'ArrowLeft' || k === 'a' || k === 'A') keysHeld.left = true;
+                else if (k === 'ArrowRight' || k === 'd' || k === 'D') keysHeld.right = true;
+                else if (k === 'ArrowUp' || k === 'w' || k === 'W') keysHeld.up = true;
+                else if (k === 'ArrowDown' || k === 's' || k === 'S') keysHeld.down = true;
                 if (mode === 'box' || mode === 'world') {
                     if (isNavKey) e.preventDefault();
-                    if (k === 'ArrowLeft' || k === 'a' || k === 'A') queueDir(-1, 0);
-                    else if (k === 'ArrowRight' || k === 'd' || k === 'D') queueDir(1, 0);
-                    else if (k === 'ArrowUp' || k === 'w' || k === 'W') queueDir(0, -1);
-                    else if (k === 'ArrowDown' || k === 's' || k === 'S') queueDir(0, 1);
-                    else if (k === 'Escape') {
+                    if (k === 'Escape') {
                         if (mode === 'world') returnToBox();
                         else { prevMode = mode; mode = 'paused'; updateUi(); }
                     }
@@ -2491,6 +2596,17 @@
                     if (mode === 'paused') { mode = prevMode; updateUi(); }
                     else if (mode === 'victory') { restoreEatenText(); restoreHexIcon(); mode = 'idle'; updateUi(); }
                 }
+            });
+            document.addEventListener('keyup', (e) => {
+                const k = e.key;
+                if (k === 'ArrowLeft' || k === 'a' || k === 'A') keysHeld.left = false;
+                else if (k === 'ArrowRight' || k === 'd' || k === 'D') keysHeld.right = false;
+                else if (k === 'ArrowUp' || k === 'w' || k === 'W') keysHeld.up = false;
+                else if (k === 'ArrowDown' || k === 's' || k === 'S') keysHeld.down = false;
+            });
+            window.addEventListener('blur', () => {
+                keysHeld.up = keysHeld.down = keysHeld.left = keysHeld.right = false;
+                joyAngle = null;
             });
 
             // Joystick virtual touch-drag (móvil)
@@ -2537,9 +2653,10 @@
                 const ny = dist ? (dy / dist) * clamped : 0;
                 if (joyKnob) joyKnob.style.transform = `translate(calc(-50% + ${nx.toFixed(1)}px), calc(-50% + ${ny.toFixed(1)}px))`;
 
-                if (dist >= DEADZONE && (mode === 'box' || mode === 'world')) {
-                    if (Math.abs(dx) > Math.abs(dy)) queueDir(dx > 0 ? 1 : -1, 0);
-                    else queueDir(0, dy > 0 ? 1 : -1);
+                if (mode === 'box' || mode === 'world') {
+                    joyAngle = dist >= DEADZONE ? Math.atan2(dy, dx) : null;
+                } else {
+                    joyAngle = null;
                 }
                 if (dist > MAX_RADIUS + 18) {
                     const pull = dist - (MAX_RADIUS + 18);
@@ -2558,6 +2675,7 @@
                 const onCanvas = e.target === canvas || (stageEl && stageEl.contains(e.target));
                 joyActive = false;
                 joyPointerId = null;
+                joyAngle = null;
                 hideJoy();
                 if (wasTap && onCanvas) {
                     if (mode === 'paused') { mode = prevMode; updateUi(); }
