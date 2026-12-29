@@ -962,7 +962,14 @@
                 };
             }
 
-            // Perturbación suave y orgánica dentro de la malla provocada por la dona de aire
+            let snake3dState = null;
+
+            // Perturbación suave y orgánica dentro de la malla provocada por la dona de aire (y la serpiente 3D)
+            function getEllip(x, z) {
+                const rx = x < 0 ? Math.max(1, -planeMinX) : Math.max(1, planeMaxX);
+                const rz = Math.max(1, planeHalfZ);
+                return Math.hypot(x / rx, z / rz);
+            }
             function samplePlane(x, z, time) {
                 const rho = Math.hypot(x, z);
                 const dr = rho - R;
@@ -970,15 +977,79 @@
                 const core = Math.exp(-(rho * rho) / 0.22);
                 const wave = Math.sin(rho * 4.2 - time * 2.2) * Math.exp(-rho * 0.55) * 0.038;
                 const breeze = Math.sin(x * 1.05 - time * 1.35 + z * 0.8) * 0.012;
-                const dy = 0.26 * ring - 0.14 * core + wave + breeze;
+                let dy = 0.26 * ring - 0.14 * core + wave + breeze;
+                let snakeGlow = 0;
+                if (snake3dState && snake3dState.segs && snake3dState.segs.length) {
+                    const hd = snake3dState.segs[0];
+                    const sd = Math.hypot(x - hd.x, z - hd.z);
+                    if (sd < 1.25) {
+                        dy += 0.08 * Math.exp(-(sd * sd) / 0.16);
+                        snakeGlow = Math.exp(-(sd * sd) / 0.24);
+                    }
+                }
                 const presence = Math.min(1, ring * 0.94 + core * 0.72 + Math.max(0, Math.abs(wave) * 3.6));
-                const rx = x < 0 ? Math.max(1, -planeMinX) : Math.max(1, planeMaxX);
-                const rz = Math.max(1, planeHalfZ);
-                const ellip = Math.hypot(x / rx, z / rz);
+                const ellip = getEllip(x, z);
                 const edgeT = Math.max(0, Math.min(1, (1.0 - ellip) / 0.38));
                 const smoothFade = edgeT * edgeT * (3 - 2 * edgeT);
-                return { y: PLANE_Y + dy, presence, fade: smoothFade };
+                return { y: PLANE_Y + dy, presence, fade: smoothFade, snakeGlow };
             }
+
+            function unprojectToPlane(localX, localY) {
+                const D0 = FOV + CAM_Z - 1.5;
+                const u = (localX - centerX) / (scale * FOV);
+                const v = (localY - centerY) / (scale * FOV);
+                const denomZ = sinX + v * cosX;
+                if (Math.abs(denomZ) < 0.12) return null;
+                let y = PLANE_Y;
+                let x = 0, z = 0, denom = 0;
+                for (let iter = 0; iter < 2; iter++) {
+                    const z1 = (y * cosX - v * (D0 + y * sinX)) / denomZ;
+                    const z2 = y * sinX + z1 * cosX;
+                    denom = D0 + z2;
+                    if (denom <= 1.2) return null;
+                    const x1 = u * denom;
+                    x = x1 * cosY - z1 * sinY;
+                    z = x1 * sinY + z1 * cosY;
+                    const s = samplePlane(x, z, time);
+                    y = s.y;
+                }
+                const ellip = getEllip(x, z);
+                if (!Number.isFinite(x) || !Number.isFinite(z) || ellip >= 0.78) return null;
+                return { x, z, ellip };
+            }
+
+            function projectPlanePoint(x, z, yOffset = -0.065) {
+                const s = samplePlane(x, z, time);
+                const pp = project(x, s.y + yOffset, z);
+                return {
+                    sx: pp.sx,
+                    sy: pp.sy,
+                    z: pp.z,
+                    p: pp.p,
+                    fade: s.fade * pp.nearFade,
+                    ellip: getEllip(x, z),
+                    behind: pp.behind,
+                    surfaceY: s.y
+                };
+            }
+
+            function screenDirToPlaneDir(dx, dy) {
+                const vx1 = dx;
+                const vz1 = -(sinX >= 0 ? 1 : -1) * dy;
+                const dwx = vx1 * cosY - vz1 * sinY;
+                const dwz = vx1 * sinY + vz1 * cosY;
+                const len = Math.hypot(dwx, dwz) || 1;
+                return { dx: dwx / len, dz: dwz / len };
+            }
+
+            window.__torusBridge = {
+                getSceneRect: () => scene.getBoundingClientRect(),
+                unprojectToPlane,
+                projectPlanePoint,
+                screenDirToPlaneDir,
+                getBounds: () => ({ width, height, planeMinX, planeMaxX, planeHalfZ, scale }),
+                setSnake3D: (st) => { snake3dState = st; }
+            };
 
             // Posición 3D de una partícula en la dona de aire anidada dentro del plano
             function airTorusPoint(u, v, tubeR, turb) {
@@ -1030,7 +1101,7 @@
                         const z = tz * planeHalfZ;
                         const s = samplePlane(x, z, time);
                         const pp = project(x, s.y, z);
-                        row.push({ sx: pp.sx, sy: pp.sy, z: pp.z, p: pp.p, behind: pp.behind, nearFade: pp.nearFade, presence: s.presence, fade: s.fade });
+                        row.push({ sx: pp.sx, sy: pp.sy, z: pp.z, p: pp.p, behind: pp.behind, nearFade: pp.nearFade, presence: s.presence, fade: s.fade, snakeGlow: s.snakeGlow });
                     }
                     planeGrid.push(row);
                 }
@@ -1056,6 +1127,7 @@
                             type: 'seg',
                             a, b,
                             presence: (a.presence + b.presence) * 0.5,
+                            glow: (a.snakeGlow + b.snakeGlow) * 0.5,
                             fade
                         });
                     }
@@ -1073,6 +1145,7 @@
                             type: 'seg',
                             a, b,
                             presence: (a.presence + b.presence) * 0.5,
+                            glow: (a.snakeGlow + b.snakeGlow) * 0.5,
                             fade
                         });
                     }
@@ -1138,7 +1211,45 @@
                     }
                 }
 
-                // Ordenamiento pintor: oclusión 3D auténtica entre malla y dona de aire
+                // 3b. Serpiente Nitrome integrada en 3D con oclusión real contra el flujo de aire
+                if (snake3dState && snake3dState.segs && snake3dState.segs.length) {
+                    const sList = snake3dState.segs;
+                    const projSegs = [];
+                    for (let i = 0; i < sList.length; i++) {
+                        const sg = sList[i];
+                        const sp = samplePlane(sg.x, sg.z, time);
+                        const pp = project(sg.x, sp.y - 0.065, sg.z);
+                        const sh = project(sg.x, sp.y - 0.005, sg.z);
+                        projSegs.push({ pp, sh, fade: sp.fade * pp.nearFade });
+                    }
+                    const hd = sList[0];
+                    const hdSp = samplePlane(hd.x, hd.z, time);
+                    const pAhead = project(hd.x + snake3dState.dirX * 0.14, hdSp.y - 0.065, hd.z + snake3dState.dirZ * 0.14);
+                    const headAng = (!projSegs[0].pp.behind && !pAhead.behind)
+                        ? Math.atan2(pAhead.sy - projSegs[0].pp.sy, pAhead.sx - projSegs[0].pp.sx)
+                        : 0;
+                    for (let i = 0; i < projSegs.length; i++) {
+                        const ps = projSegs[i];
+                        if (ps.pp.behind) continue;
+                        const prevPs = i > 0 && !projSegs[i - 1].pp.behind ? projSegs[i - 1] : null;
+                        drawList.push({
+                            z: ps.pp.z - 0.025,
+                            type: 'snake3d_seg',
+                            idx: i,
+                            total: projSegs.length,
+                            pp: ps.pp,
+                            sh: ps.sh,
+                            prevPp: prevPs ? prevPs.pp : null,
+                            fade: Math.max(0.22, ps.fade),
+                            headAng,
+                            animTime: snake3dState.animTime || time,
+                            happy: !!snake3dState.happy,
+                            blinking: !!snake3dState.blinking
+                        });
+                    }
+                }
+
+                // Ordenamiento pintor: oclusión 3D auténtica entre malla, dona de aire y serpiente 3D
                 drawList.sort((a, b) => b.z - a.z);
 
                 ctx.lineJoin = 'round';
@@ -1148,15 +1259,21 @@
                     const item = drawList[i];
                     if (item.type === 'seg') {
                         const t = item.presence;
-                        const rr = Math.round(60 + (255 - 60) * t);
-                        const gg = Math.round(72 + (85 - 72) * t);
-                        const bb = Math.round(88 + (0 - 88) * t);
-                        const alpha = (0.34 + t * 0.42) * item.fade;
+                        const g = item.glow || 0;
+                        let rr = Math.round(60 + (255 - 60) * t);
+                        let gg = Math.round(72 + (85 - 72) * t);
+                        let bb = Math.round(88 + (0 - 88) * t);
+                        if (g > 0.05) {
+                            rr = Math.round(rr + (28 - rr) * g * 0.72);
+                            gg = Math.round(gg + (214 - gg) * g * 0.72);
+                            bb = Math.round(bb + (148 - bb) * g * 0.72);
+                        }
+                        const alpha = Math.min(0.95, (0.34 + t * 0.42 + g * 0.25) * item.fade);
                         ctx.beginPath();
                         ctx.moveTo(item.a.sx, item.a.sy);
                         ctx.lineTo(item.b.sx, item.b.sy);
                         ctx.strokeStyle = `rgba(${rr}, ${gg}, ${bb}, ${alpha.toFixed(3)})`;
-                        ctx.lineWidth = 0.78 + t * 0.52;
+                        ctx.lineWidth = 0.78 + t * 0.52 + g * 0.55;
                         ctx.stroke();
                     } else if (item.type === 'node') {
                         const nd = item.nd;
@@ -1199,6 +1316,104 @@
                             ? `rgba(255, 108, 34, ${alphaBase.toFixed(3)})`
                             : `rgba(255, 102, 28, ${alphaBase.toFixed(3)})`;
                         ctx.fill();
+                    } else if (item.type === 'snake3d_seg') {
+                        const pp = item.pp;
+                        const sh = item.sh;
+                        const sc = Math.max(0.38, pp.p * (scale / 145));
+                        const baseR = Math.max(3.2, 9.2 * sc);
+                        const isHead = item.idx === 0;
+                        const isTail = item.idx === item.total - 1;
+                        const INK = '#231942';
+
+                        ctx.save();
+                        ctx.globalAlpha = Math.max(0.28, Math.min(1, item.fade));
+
+                        // Sombra sobre el plano de malla 3D
+                        if (!sh.behind) {
+                            ctx.fillStyle = 'rgba(35, 25, 66, 0.24)';
+                            ctx.beginPath();
+                            ctx.ellipse(sh.sx, sh.sy + 1.5, baseR * (isHead ? 1.1 : 0.95), baseR * 0.48, 0, 0, TWO_PI);
+                            ctx.fill();
+                        }
+
+                        // Puente hacia el segmento previo
+                        if (item.prevPp) {
+                            const mx = (pp.sx + item.prevPp.sx) * 0.5;
+                            const my = (pp.sy + item.prevPp.sy) * 0.5;
+                            ctx.fillStyle = INK;
+                            ctx.beginPath();
+                            ctx.arc(mx, my, baseR + 1.1 * sc, 0, TWO_PI);
+                            ctx.fill();
+                            ctx.fillStyle = '#22C55E';
+                            ctx.beginPath();
+                            ctx.arc(mx, my, Math.max(2, baseR - 1.6 * sc), 0, TWO_PI);
+                            ctx.fill();
+                        }
+
+                        const outR = isHead ? baseR + 1.8 * sc : (isTail ? baseR - 1.2 * sc : baseR + 0.9 * sc);
+                        ctx.fillStyle = INK;
+                        ctx.beginPath();
+                        ctx.arc(pp.sx, pp.sy, Math.max(2.6, outR), 0, TWO_PI);
+                        ctx.fill();
+
+                        if (!isHead) {
+                            const fillR = isTail ? Math.max(1.8, baseR - 3.0 * sc) : Math.max(2.2, baseR - 1.2 * sc);
+                            ctx.fillStyle = item.idx % 2 === 0 ? '#15803D' : '#16A34A';
+                            ctx.beginPath();
+                            ctx.arc(pp.sx, pp.sy, fillR, 0, TWO_PI);
+                            ctx.fill();
+                            ctx.fillStyle = item.idx % 2 === 0 ? '#22C55E' : '#4ADE80';
+                            ctx.beginPath();
+                            ctx.arc(pp.sx, pp.sy - 0.8 * sc, Math.max(1.6, fillR - 0.8 * sc), 0, TWO_PI);
+                            ctx.fill();
+                            if (!isTail) {
+                                ctx.fillStyle = item.idx % 2 === 0 ? '#BEF264' : '#FDE047';
+                                ctx.fillRect(pp.sx - 2.8 * sc, pp.sy - 3.6 * sc, 5.6 * sc, 3.0 * sc);
+                            }
+                        } else {
+                            ctx.translate(pp.sx, pp.sy);
+                            ctx.rotate(item.headAng);
+                            ctx.scale(sc, sc);
+                            if (Math.sin(item.animTime * 9.5) > 0.15 || item.happy) {
+                                ctx.fillStyle = '#EF4444';
+                                ctx.fillRect(9, -1.2, 6, 2.4);
+                                ctx.fillRect(14, -3.4, 2.2, 2.2);
+                                ctx.fillRect(14, 1.2, 2.2, 2.2);
+                            }
+                            ctx.fillStyle = '#15803D';
+                            ctx.beginPath(); ctx.arc(0, 0, 9.2, 0, TWO_PI); ctx.fill();
+                            ctx.fillStyle = '#22C55E';
+                            ctx.beginPath(); ctx.arc(-0.5, -1, 8.0, 0, TWO_PI); ctx.fill();
+                            ctx.fillStyle = '#86EFAC';
+                            ctx.beginPath(); ctx.arc(-1, -3.2, 5.0, 0, TWO_PI); ctx.fill();
+                            ctx.fillStyle = '#FB7185';
+                            ctx.fillRect(2, -7.0, 2.8, 2);
+                            ctx.fillRect(2, 5.0, 2.8, 2);
+                            const eyeCoords = [[3.2, -4.2], [3.2, 4.2]];
+                            if (item.happy) {
+                                ctx.fillStyle = INK;
+                                eyeCoords.forEach(([ex, ey]) => {
+                                    ctx.fillRect(ex - 2, ey + 0.5, 2, 1.8);
+                                    ctx.fillRect(ex - 0.2, ey - 1.5, 2, 1.8);
+                                    ctx.fillRect(ex + 1.4, ey + 0.5, 2, 1.8);
+                                });
+                            } else if (item.blinking) {
+                                ctx.fillStyle = INK;
+                                eyeCoords.forEach(([ex, ey]) => { ctx.fillRect(ex - 2.2, ey - 0.8, 5, 1.8); });
+                            } else {
+                                eyeCoords.forEach(([ex, ey]) => {
+                                    ctx.fillStyle = INK;
+                                    ctx.beginPath(); ctx.arc(ex, ey, 3.6, 0, TWO_PI); ctx.fill();
+                                    ctx.fillStyle = '#FFFFFF';
+                                    ctx.beginPath(); ctx.arc(ex, ey, 2.7, 0, TWO_PI); ctx.fill();
+                                    ctx.fillStyle = INK;
+                                    ctx.beginPath(); ctx.arc(ex + 1.0, ey, 1.4, 0, TWO_PI); ctx.fill();
+                                    ctx.fillStyle = '#FFFFFF';
+                                    ctx.fillRect(ex + 0.6, ey - 1.1, 1.0, 1.0);
+                                });
+                            }
+                        }
+                        ctx.restore();
                     }
                 }
 
@@ -1270,10 +1485,15 @@
             let audioCtx = null;
 
             const SEG_SPACING = 14;
+            const SEG_SPACING_3D = 0.16;
             const TURN_RATE = 11.5;
             let snakeLen = 4;
             let boxTrail = [];
             let worldTrail = [];
+            let inTorus3D = false;
+            let torusTrail = [];
+            let torusCooldown = 0;
+            let torusInsideTimer = 0;
             let angle = 0;
             let dir = { x: 1, y: 0 };
             let joyAngle = null;
@@ -1577,31 +1797,36 @@
                     hexEl.classList.toggle('hex-eaten', hexEaten);
                 }
 
-                if (modePill) {
-                    if (inWorld) {
-                        modePill.textContent = 'LIBRE!';
-                        modePill.className = 'nitrome-pill world';
-                    } else if (mode === 'victory') {
-                        modePill.textContent = 'TROFEO!';
-                        modePill.className = 'nitrome-pill win';
-                    } else if (mode === 'paused') {
-                        modePill.textContent = 'PAUSA';
-                        modePill.className = 'nitrome-pill';
-                    } else if (mode === 'gameover') {
-                        modePill.textContent = 'KO';
-                        modePill.className = 'nitrome-pill';
-                    } else {
-                        modePill.textContent = 'CAJA';
-                        modePill.className = 'nitrome-pill';
+                if (mode === 'world' && inTorus3D) {
+                    if (modePill) { modePill.textContent = '3D!'; modePill.className = 'nitrome-pill world'; }
+                    if (statusDisplay) statusDisplay.textContent = '¡En la malla 3D! Sal por el borde';
+                } else {
+                    if (modePill) {
+                        if (inWorld) {
+                            modePill.textContent = 'LIBRE!';
+                            modePill.className = 'nitrome-pill world';
+                        } else if (mode === 'victory') {
+                            modePill.textContent = 'TROFEO!';
+                            modePill.className = 'nitrome-pill win';
+                        } else if (mode === 'paused') {
+                            modePill.textContent = 'PAUSA';
+                            modePill.className = 'nitrome-pill';
+                        } else if (mode === 'gameover') {
+                            modePill.textContent = 'KO';
+                            modePill.className = 'nitrome-pill';
+                        } else {
+                            modePill.textContent = 'CAJA';
+                            modePill.className = 'nitrome-pill';
+                        }
                     }
-                }
-                if (statusDisplay) {
-                    if (mode === 'idle') statusDisplay.textContent = 'Flechas/WASD o arrastra';
-                    else if (mode === 'box') statusDisplay.textContent = score >= 10 ? 'Rompe un muro...' : 'Busca el muro agrietado';
-                    else if (mode === 'world') statusDisplay.textContent = '¡Come texto o el hexágono!';
-                    else if (mode === 'victory') statusDisplay.textContent = '¡Trofeo conseguido!';
-                    else if (mode === 'paused') statusDisplay.textContent = 'En pausa (ENTER)';
-                    else if (mode === 'gameover') statusDisplay.textContent = '¡Choque! ENTER o toca';
+                    if (statusDisplay) {
+                        if (mode === 'idle') statusDisplay.textContent = 'Flechas/WASD o arrastra';
+                        else if (mode === 'box') statusDisplay.textContent = score >= 10 ? 'Rompe un muro...' : 'Busca el muro agrietado';
+                        else if (mode === 'world') statusDisplay.textContent = '¡Come texto o el hexágono!';
+                        else if (mode === 'victory') statusDisplay.textContent = '¡Trofeo conseguido!';
+                        else if (mode === 'paused') statusDisplay.textContent = 'En pausa (ENTER)';
+                        else if (mode === 'gameover') statusDisplay.textContent = '¡Choque! ENTER o toca';
+                    }
                 }
                 if (soundBtn) soundBtn.textContent = sfxEnabled ? 'SFX' : 'OFF';
             }
@@ -1743,6 +1968,164 @@
                 return arr.map(s => ({ x: s.x, y: s.y }));
             }
 
+            function clearTorus3D() {
+                inTorus3D = false;
+                torusTrail = [];
+                torusInsideTimer = 0;
+                if (window.__torusBridge) window.__torusBridge.setSnake3D(null);
+            }
+
+            function advanceTrail3D(trail, nx, nz, maxCount, spacing) {
+                const head = trail[0];
+                if (!head || Math.hypot(nx - head.x, nz - head.z) >= 0.025) {
+                    trail.unshift({ x: nx, z: nz });
+                } else {
+                    head.x = nx;
+                    head.z = nz;
+                }
+                const maxDist = (maxCount + 2) * spacing;
+                let accum = 0;
+                for (let i = 0; i < trail.length - 1; i++) {
+                    accum += Math.hypot(trail[i + 1].x - trail[i].x, trail[i + 1].z - trail[i].z);
+                    if (accum > maxDist) { trail.length = i + 2; break; }
+                }
+                if (trail.length > 220) trail.length = 220;
+            }
+
+            function sampleTrailSegments3D(trail, count, spacing) {
+                if (!trail.length) return [];
+                const out = [{ x: trail[0].x, z: trail[0].z }];
+                let targetDist = spacing;
+                let accum = 0;
+                for (let i = 0; i < trail.length - 1 && out.length < count; i++) {
+                    const a = trail[i];
+                    const b = trail[i + 1];
+                    const segLen = Math.hypot(b.x - a.x, b.z - a.z);
+                    if (segLen < 0.0001) continue;
+                    while (accum + segLen >= targetDist && out.length < count) {
+                        const t = (targetDist - accum) / segLen;
+                        out.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
+                        targetDist += spacing;
+                    }
+                    accum += segLen;
+                }
+                return out;
+            }
+
+            function enterTorus3D(entryX, entryZ, rect, bridge) {
+                const d3 = bridge.screenDirToPlaneDir(dir.x, dir.y);
+                torusTrail = [];
+                for (let i = 0; i < snakeLen + 2; i++) {
+                    torusTrail.push({ x: entryX - d3.dx * i * SEG_SPACING_3D, z: entryZ - d3.dz * i * SEG_SPACING_3D });
+                }
+                const ox = rect.left + window.scrollX;
+                const oy = rect.top + window.scrollY;
+                const projHead = bridge.projectPlanePoint(entryX, entryZ);
+                if (projHead && !projHead.behind) {
+                    const docX = ox + projHead.sx;
+                    const docY = oy + projHead.sy;
+                    spawnBurst(docX, docY, '#38BDF8', 12, true, 150, 140);
+                    spawnBurst(docX, docY, '#FDE047', 8, true, 120, 120);
+                    addPopup(docX, docY - 12, '¡3D!', '#38BDF8', true);
+                }
+                inTorus3D = true;
+                torusInsideTimer = 0.28;
+                happyTimer = 0.55;
+                bridge.setSnake3D({ segs: sampleTrailSegments3D(torusTrail, snakeLen, SEG_SPACING_3D), dirX: d3.dx, dirZ: d3.dz, animTime, happy: true, blinking: isBlinking });
+                playTone(392, 0.08, 'triangle', 0.05, 784);
+                setTimeout(() => playTone(784, 0.1, 'sine', 0.04, 1046), 70);
+                updateUi();
+            }
+
+            function exitTorus3D(lastProj, rect, bridge) {
+                const ox = rect.left + window.scrollX;
+                const oy = rect.top + window.scrollY;
+                const b = bridge.getBounds();
+                const segs3 = sampleTrailSegments3D(torusTrail, snakeLen, SEG_SPACING_3D);
+                const rebuilt = [];
+                for (let i = 0; i < segs3.length; i++) {
+                    const pp = bridge.projectPlanePoint(segs3[i].x, segs3[i].z);
+                    if (pp && !pp.behind) {
+                        const sx = Math.max(4, Math.min(rect.width - 4, pp.sx));
+                        const sy = Math.max(4, Math.min(rect.height - 4, pp.sy));
+                        rebuilt.push({ x: ox + sx, y: oy + sy, brk: false });
+                    }
+                }
+                const ex = Math.max(6, Math.min(b.width - 6, lastProj && !lastProj.behind ? lastProj.sx : b.width * 0.5));
+                const ey = Math.max(6, Math.min(b.height - 6, lastProj && !lastProj.behind ? lastProj.sy : b.height * 0.5));
+                const docX = ox + ex;
+                const docY = oy + ey;
+
+                if (rebuilt.length >= 2) {
+                    const dx = rebuilt[0].x - rebuilt[1].x;
+                    const dy = rebuilt[0].y - rebuilt[1].y;
+                    if (Math.hypot(dx, dy) > 1.5) {
+                        angle = Math.atan2(dy, dx);
+                        dir.x = Math.cos(angle);
+                        dir.y = Math.sin(angle);
+                    }
+                    worldTrail = rebuilt;
+                } else {
+                    worldTrail = initLinearTrail(docX, docY, angle, snakeLen, SEG_SPACING);
+                }
+                // Empujar suavemente hacia afuera del borde 3D
+                worldTrail.unshift({ x: worldTrail[0].x + dir.x * 16, y: worldTrail[0].y + dir.y * 16, brk: false });
+
+                clearTorus3D();
+                torusCooldown = 1.15;
+                happyTimer = 0.4;
+                spawnBurst(docX, docY, '#FF5500', 10, true, 130, 140);
+                spawnBurst(docX, docY, '#4ADE80', 8, true, 110, 120);
+                addPopup(docX, docY - 12, '¡2D!', '#4ADE80', true);
+                playTone(784, 0.09, 'triangle', 0.045, 420);
+                updateUi();
+            }
+
+            function updateTorus3D(dt) {
+                const bridge = window.__torusBridge;
+                if (!bridge || !torusTrail.length) { clearTorus3D(); return; }
+                if (torusInsideTimer > 0) torusInsideTimer = Math.max(0, torusInsideTimer - dt);
+                updateSteering(dt);
+                const d3 = bridge.screenDirToPlaneDir(dir.x, dir.y);
+                const spd3D = 2.15;
+                const nx = torusTrail[0].x + d3.dx * spd3D * dt;
+                const nz = torusTrail[0].z + d3.dz * spd3D * dt;
+                advanceTrail3D(torusTrail, nx, nz, snakeLen, SEG_SPACING_3D);
+
+                const rect = bridge.getSceneRect();
+                const b = bridge.getBounds();
+                const proj = bridge.projectPlanePoint(nx, nz);
+
+                if (torusInsideTimer <= 0 && (
+                    proj.behind ||
+                    proj.ellip >= 0.84 ||
+                    proj.fade < 0.14 ||
+                    proj.sx < 16 || proj.sx > b.width - 16 ||
+                    proj.sy < 22 || proj.sy > b.height - 22
+                )) {
+                    exitTorus3D(proj, rect, bridge);
+                    return;
+                }
+
+                // Auto-scroll suave para mantener visible la escena 3D mientras viajas dentro
+                const headVy = rect.top + proj.sy;
+                const margin = 76;
+                if (headVy < margin && window.scrollY > 0) {
+                    window.scrollBy({ top: -220 * dt, behavior: 'auto' });
+                } else if (headVy > window.innerHeight - margin) {
+                    window.scrollBy({ top: 220 * dt, behavior: 'auto' });
+                }
+
+                bridge.setSnake3D({
+                    segs: sampleTrailSegments3D(torusTrail, snakeLen, SEG_SPACING_3D),
+                    dirX: d3.dx,
+                    dirZ: d3.dz,
+                    animTime,
+                    happy: happyTimer > 0,
+                    blinking: isBlinking
+                });
+            }
+
             function startGame() {
                 score = 0;
                 breaches.clear();
@@ -1751,6 +2134,8 @@
                 worldFood = null;
                 happyTimer = 0;
                 worldGraceTimer = 0;
+                torusCooldown = 0;
+                clearTorus3D();
                 keysHeld.up = keysHeld.down = keysHeld.left = keysHeld.right = false;
                 restoreEatenText();
                 restoreHexIcon();
@@ -1834,6 +2219,7 @@
                 if (victoryScore) victoryScore.textContent = `SCORE ${score}`;
                 happyTimer = 2.0;
                 screenShake = 10;
+                clearTorus3D();
                 mode = 'victory';
                 playVictoryFanfare();
                 updateUi();
@@ -1871,6 +2257,7 @@
                 if (victoryScore) victoryScore.textContent = `SCORE ${score}`;
                 happyTimer = 2.0;
                 screenShake = 10;
+                clearTorus3D();
                 mode = 'victory';
                 playVictoryFanfare();
                 updateUi();
@@ -1878,6 +2265,7 @@
 
             function returnToBox() {
                 if (mode !== 'world' && mode !== 'paused') return;
+                clearTorus3D();
                 snakeLen = Math.max(4, Math.min(18, snakeLen || 4));
                 angle = 0;
                 dir = { x: 1, y: 0 };
@@ -1978,6 +2366,7 @@
             function updateWorld(dt) {
                 if (!worldTrail.length) return;
                 if (worldGraceTimer > 0) worldGraceTimer = Math.max(0, worldGraceTimer - dt);
+                if (torusCooldown > 0) torusCooldown = Math.max(0, torusCooldown - dt);
                 updateSteering(dt);
                 const docW = Math.max(document.documentElement.scrollWidth, window.innerWidth);
                 const docH = Math.max(document.documentElement.scrollHeight, window.innerHeight);
@@ -2031,6 +2420,31 @@
 
                 // Comer letras reales del texto del HTML con precisión milimétrica
                 eatTextUnderHead(vx, vy);
+
+                // Portal 2D -> 3D: entrar directamente a la malla del toro de aire cuando se entra en zona abierta
+                if (!inTorus3D && torusCooldown <= 0 && window.__torusBridge) {
+                    const bridge = window.__torusBridge;
+                    const sRect = bridge.getSceneRect();
+                    if (sRect.width > 120 && sRect.height > 120) {
+                        const localX = vx - sRect.left;
+                        const localY = vy - sRect.top;
+                        if (localX > 34 && localX < sRect.width - 34 && localY > 42 && localY < sRect.height - 38) {
+                            const underEl = document.elementFromPoint(vx, vy);
+                            const heroBlock = underEl ? underEl.closest('header h1, header p, .badge-btn, nav') : null;
+                            const hasUneatenHero = heroBlock && (
+                                heroBlock.dataset.snakeWrapped !== '1' ||
+                                heroBlock.querySelectorAll('.snake-ch:not(.eaten)').length > 0
+                            );
+                            if (!hasUneatenHero) {
+                                const hit = bridge.unprojectToPlane(localX, localY);
+                                if (hit && hit.ellip < 0.72) {
+                                    enterTorus3D(hit.x, hit.z, sRect, bridge);
+                                    return;
+                                }
+                            }
+                        }
+                    }
+                }
 
                 // Manzana dorada en el HTML (+20 bonus!)
                 if (worldFood && Math.hypot(nx - (worldFood.x + TILE * 0.5), ny - (worldFood.y + TILE * 0.5)) < 20) {
@@ -2509,8 +2923,8 @@
                     }
                 }
 
-                if (mode === 'world' && worldFood) drawApple(wCtx, worldFood.x - sx, worldFood.y - sy, true);
-                if (worldTrail.length) {
+                if (mode === 'world' && !inTorus3D && worldFood) drawApple(wCtx, worldFood.x - sx, worldFood.y - sy, true);
+                if (!inTorus3D && worldTrail.length) {
                     drawNitromeSnake(wCtx, sampleTrailSegments(worldTrail, snakeLen, SEG_SPACING), sx, sy, true, angle);
                 }
 
@@ -2551,7 +2965,10 @@
                 }
 
                 if (mode === 'box') updateBox(dt);
-                else if (mode === 'world') updateWorld(dt);
+                else if (mode === 'world') {
+                    if (inTorus3D) updateTorus3D(dt);
+                    else updateWorld(dt);
+                }
 
                 for (let i = particles.length - 1; i >= 0; i--) {
                     const p = particles[i];
@@ -2700,10 +3117,10 @@
                 if (mode === 'world') returnToBox();
                 else if (mode === 'box') { prevMode = mode; mode = 'paused'; updateUi(); }
                 else if (mode === 'paused') { mode = prevMode; updateUi(); }
-                else if (mode === 'victory') { restoreEatenText(); restoreHexIcon(); mode = 'idle'; updateUi(); }
+                else if (mode === 'victory') { clearTorus3D(); restoreEatenText(); restoreHexIcon(); mode = 'idle'; updateUi(); }
             });
             if (victoryPlayBtn) victoryPlayBtn.addEventListener('click', () => startGame());
-            if (victoryCloseBtn) victoryCloseBtn.addEventListener('click', () => { restoreEatenText(); restoreHexIcon(); mode = 'idle'; updateUi(); });
+            if (victoryCloseBtn) victoryCloseBtn.addEventListener('click', () => { clearTorus3D(); restoreEatenText(); restoreHexIcon(); mode = 'idle'; updateUi(); });
 
             updateUi();
             renderBox();
