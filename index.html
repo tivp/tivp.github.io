@@ -982,9 +982,9 @@
                 if (snake3dState && snake3dState.segs && snake3dState.segs.length) {
                     const hd = snake3dState.segs[0];
                     const sd = Math.hypot(x - hd.x, z - hd.z);
-                    if (sd < 1.35) {
-                        dy += 0.10 * Math.exp(-(sd * sd) / 0.18);
-                        snakeGlow = Math.exp(-(sd * sd) / 0.28);
+                    if (sd < 1.25) {
+                        dy += 0.08 * Math.exp(-(sd * sd) / 0.16);
+                        snakeGlow = Math.exp(-(sd * sd) / 0.24);
                     }
                 }
                 const presence = Math.min(1, ring * 0.94 + core * 0.72 + Math.max(0, Math.abs(wave) * 3.6));
@@ -1014,7 +1014,7 @@
                     y = s.y;
                 }
                 const ellip = getEllip(x, z);
-                if (!Number.isFinite(x) || !Number.isFinite(z) || ellip >= 0.84) return null;
+                if (!Number.isFinite(x) || !Number.isFinite(z) || ellip >= 0.80) return null;
                 return { x, z, ellip };
             }
 
@@ -1264,9 +1264,9 @@
                         let gg = Math.round(72 + (85 - 72) * t);
                         let bb = Math.round(88 + (0 - 88) * t);
                         if (g > 0.05) {
-                            rr = Math.round(rr + (20 - rr) * g * 0.85);
-                            gg = Math.round(gg + (220 - gg) * g * 0.85);
-                            bb = Math.round(bb + (142 - bb) * g * 0.85);
+                            rr = Math.round(rr + (28 - rr) * g * 0.72);
+                            gg = Math.round(gg + (214 - gg) * g * 0.72);
+                            bb = Math.round(bb + (148 - bb) * g * 0.72);
                         }
                         const alpha = Math.min(0.95, (0.34 + t * 0.42 + g * 0.25) * item.fade);
                         ctx.beginPath();
@@ -1319,8 +1319,8 @@
                     } else if (item.type === 'snake3d_seg') {
                         const pp = item.pp;
                         const sh = item.sh;
-                        const sc = Math.max(0.42, pp.p * (scale / 145));
-                        const baseR = Math.max(3.6, 10.6 * sc);
+                        const sc = Math.max(0.38, pp.p * (scale / 145));
+                        const baseR = Math.max(3.2, 9.2 * sc);
                         const isHead = item.idx === 0;
                         const isTail = item.idx === item.total - 1;
                         const INK = '#231942';
@@ -2012,6 +2012,29 @@
                 return out;
             }
 
+            function followSnakeScroll(docY, dt, jumped) {
+                const vh = window.innerHeight || 800;
+                const docH = Math.max(document.documentElement.scrollHeight, vh);
+                const maxScroll = Math.max(0, docH - vh);
+                const curY = window.scrollY;
+                if (jumped) {
+                    const target = Math.max(0, Math.min(maxScroll, docY - vh * 0.5));
+                    window.scrollTo({ top: target, behavior: 'instant' });
+                    return;
+                }
+                const margin = Math.min(130, vh * 0.22);
+                const vy = docY - curY;
+                let desired = curY;
+                if (vy < margin) desired = docY - margin;
+                else if (vy > vh - margin) desired = docY - (vh - margin);
+                desired = Math.max(0, Math.min(maxScroll, desired));
+                const diff = desired - curY;
+                if (Math.abs(diff) < 0.5) return;
+                const maxStep = Math.max(Math.abs(diff) * Math.min(1, 14 * dt), 420 * dt);
+                const step = Math.abs(diff) <= maxStep ? diff : Math.sign(diff) * maxStep;
+                window.scrollTo({ top: Math.max(0, Math.min(maxScroll, curY + step)), behavior: 'instant' });
+            }
+
             function enterTorus3D(entryX, entryZ, rect, bridge) {
                 const d3 = bridge.screenDirToPlaneDir(dir.x, dir.y);
                 torusTrail = [];
@@ -2029,7 +2052,7 @@
                     addPopup(docX, docY - 12, '¡3D!', '#38BDF8', true);
                 }
                 inTorus3D = true;
-                torusInsideTimer = 0.34;
+                torusInsideTimer = 0.28;
                 happyTimer = 0.55;
                 bridge.setSnake3D({ segs: sampleTrailSegments3D(torusTrail, snakeLen, SEG_SPACING_3D), dirX: d3.dx, dirZ: d3.dz, animTime, happy: true, blinking: isBlinking });
                 playTone(392, 0.08, 'triangle', 0.05, 784);
@@ -2072,7 +2095,7 @@
                 worldTrail.unshift({ x: worldTrail[0].x + dir.x * 16, y: worldTrail[0].y + dir.y * 16, brk: false });
 
                 clearTorus3D();
-                torusCooldown = 0.55;
+                torusCooldown = 0.85;
                 happyTimer = 0.4;
                 spawnBurst(docX, docY, '#FF5500', 10, true, 130, 140);
                 spawnBurst(docX, docY, '#4ADE80', 8, true, 110, 120);
@@ -2098,27 +2121,17 @@
 
                 if (torusInsideTimer <= 0 && (
                     proj.behind ||
-                    proj.ellip >= 0.88 ||
-                    proj.fade < 0.10 ||
-                    proj.sx < 10 || proj.sx > b.width - 10 ||
-                    proj.sy < 14 || proj.sy > b.height - 14
+                    proj.ellip >= 0.85 ||
+                    proj.fade < 0.13 ||
+                    proj.sx < 14 || proj.sx > b.width - 14 ||
+                    proj.sy < 18 || proj.sy > b.height - 18
                 )) {
                     exitTorus3D(proj, rect, bridge);
                     return;
                 }
 
-                // También permite comer letras del hero mientras recorres la malla 3D
-                const headVx = rect.left + proj.sx;
-                const headVy = rect.top + proj.sy;
-                eatTextUnderHead(headVx, headVy);
-
-                // Auto-scroll suave para mantener visible la escena 3D mientras viajas dentro
-                const margin = 76;
-                if (headVy < margin && window.scrollY > 0) {
-                    window.scrollBy({ top: -220 * dt, behavior: 'auto' });
-                } else if (headVy > window.innerHeight - margin) {
-                    window.scrollBy({ top: 220 * dt, behavior: 'auto' });
-                }
+                // Auto-scroll rápido para mantener visible la escena 3D mientras viajas dentro
+                followSnakeScroll(rect.top + window.scrollY + proj.sy, dt, false);
 
                 bridge.setSnake3D({
                     segs: sampleTrailSegments3D(torusTrail, snakeLen, SEG_SPACING_3D),
@@ -2379,13 +2392,15 @@
                 let nx = worldTrail[0].x + dir.x * spd * dt;
                 let ny = worldTrail[0].y + dir.y * spd * dt;
                 let wrapped = false;
+                let wrappedY = false;
 
                 if (nx < 0) { nx += docW; wrapped = true; }
                 else if (nx > docW) { nx -= docW; wrapped = true; }
-                if (ny < 0) { ny += docH; wrapped = true; }
-                else if (ny > docH) { ny -= docH; wrapped = true; }
+                if (ny < 0) { ny += docH; wrapped = true; wrappedY = true; }
+                else if (ny > docH) { ny -= docH; wrapped = true; wrappedY = true; }
 
                 advanceTrail(worldTrail, nx, ny, snakeLen, SEG_SPACING, wrapped);
+                if (wrappedY) followSnakeScroll(ny, dt, true);
 
                 const vx = nx - window.scrollX;
                 const vy = ny - window.scrollY;
@@ -2425,18 +2440,18 @@
                 // Comer letras reales del texto del HTML con precisión milimétrica
                 eatTextUnderHead(vx, vy);
 
-                // Portal 2D -> 3D: entrar directamente a la malla del toro de aire desde cualquier lado
+                // Portal 2D -> 3D: entrar a la malla del toro de aire solo en zona abierta (sin bloquear el texto del hero)
                 if (!inTorus3D && torusCooldown <= 0 && window.__torusBridge) {
                     const bridge = window.__torusBridge;
                     const sRect = bridge.getSceneRect();
                     if (sRect.width > 120 && sRect.height > 120) {
                         const localX = vx - sRect.left;
                         const localY = vy - sRect.top;
-                        if (localX > 14 && localX < sRect.width - 14 && localY > 18 && localY < sRect.height - 14) {
+                        if (localX > 24 && localX < sRect.width - 24 && localY > 28 && localY < sRect.height - 24) {
                             const underEl = document.elementFromPoint(vx, vy);
-                            if (!underEl || !underEl.closest('nav')) {
+                            if (!underEl || !underEl.closest('header h1, header p, .badge-btn, nav')) {
                                 const hit = bridge.unprojectToPlane(localX, localY);
-                                if (hit && hit.ellip < 0.82) {
+                                if (hit && hit.ellip < 0.78) {
                                     enterTorus3D(hit.x, hit.z, sRect, bridge);
                                     return;
                                 }
@@ -2461,14 +2476,8 @@
                     growCredit -= 1;
                 }
 
-                // Auto-scroll continuo y suave para explorar todo el HTML
-                const margin = 76;
-                const scrollStep = Math.max(spd * 1.15, 240) * dt;
-                if (vy < margin && window.scrollY > 0) {
-                    window.scrollBy({ top: -scrollStep, behavior: 'auto' });
-                } else if (vy > window.innerHeight - margin && window.scrollY + window.innerHeight < docH) {
-                    window.scrollBy({ top: scrollStep, behavior: 'auto' });
-                }
+                // Seguimiento rápido de cámara (ignora scroll-behavior: smooth del CSS)
+                if (!wrappedY) followSnakeScroll(ny, dt, false);
 
                 nudgeDomUnder(vx, vy, nx, ny);
             }
