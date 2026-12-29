@@ -527,6 +527,20 @@
     .vt-link.hit { font-weight: 400; color: #ffe58f; }
     .vt-link.crit { font-weight: 400; color: #ffb3b3; }
     .vt-link.dimmed { opacity: 0.46; cursor: default; pointer-events: none; text-decoration: none; }
+    .vt-plain {
+      color: inherit;
+      opacity: 0.54;
+      cursor: default;
+      display: inline;
+      vertical-align: baseline;
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      text-decoration: none;
+    }
+    .vt-plain.hit { color: #ffe58f; opacity: 0.56; }
+    .vt-plain.crit { color: #ffb3b3; opacity: 0.56; }
 
     /* Empty state Win32 cuando no hay USB conectado */
     #emptyOverlay {
@@ -1772,6 +1786,32 @@
     <div class="dlg-foot"><button type="button" class="win-btn primary" data-close="helpDialog">Aceptar</button></div>
   </dialog>
 
+  <!-- Diálogo Verificador de enlaces 404 (Cloudflare Worker) -->
+  <dialog id="linkCheckerDialog" style="width:520px;">
+    <div class="dlg-titlebar"><span>Verificador de enlaces 404 (Cloudflare Worker)</span><button type="button" class="dlg-x" data-close="linkCheckerDialog" tabindex="-1" aria-label="Cerrar"><svg viewBox="0 0 10 10" width="10" height="10" fill="currentColor" aria-hidden="true"><polygon points="0.8,0.1 0.1,0.8 4.3,5 0.1,9.2 0.8,9.9 5,5.7 9.2,9.9 9.9,9.2 5.7,5 9.9,0.8 9.2,0.1 5,4.3"/></svg></button></div>
+    <div class="dlg-body">
+      <div style="margin-bottom:8px;color:#d0d0d0;line-height:1.45;">
+        Detecta reportes <strong>404 / Item not found</strong> en Hybrid-Analysis (sin API key) y VirusTotal (añade el secreto gratuito <code>VT_API_KEY</code> dentro de tu Worker). Cuando un enlace no existe, la celda pasa a ser <strong>solo texto plano</strong> sin subrayado ni clic.
+      </div>
+      <div class="opt-group">
+        <div class="opt-group-head"><span>URL de tu Cloudflare Worker</span></div>
+        <input id="inpWorkerUrl" class="win-input" type="url" placeholder="https://adb-doctor-checker.tu-usuario.workers.dev" autocomplete="off" spellcheck="false" style="width:100%;">
+        <label class="opt-row" style="margin-top:6px;">
+          <input id="chkWorkerAuto" type="checkbox" autocomplete="off">
+          <span>Verificar enlaces automáticamente en filas visibles</span>
+        </label>
+      </div>
+      <div id="workerTestStatus" style="font-size:11px;color:#b8b8b8;line-height:1.45;min-height:18px;margin-top:4px;">Sin Worker configurado. Puedes pegar tu URL de Cloudflare Workers o usar «Copiar código del Worker».</div>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" class="win-btn" id="btnCopyWorkerCode" style="margin-right:auto;">Copiar código del Worker</button>
+      <button type="button" class="win-btn" id="btnTestWorker">Probar</button>
+      <button type="button" class="win-btn" id="btnClearLinkCache">Limpiar caché</button>
+      <button type="button" class="win-btn primary" id="btnSaveWorker">Guardar</button>
+      <button type="button" class="win-btn" data-close="linkCheckerDialog">Cerrar</button>
+    </div>
+  </dialog>
+
   <!-- Diálogo Acerca de (estilo System Informer) -->
   <dialog id="aboutDialog" style="width:456px;">
     <div class="dlg-titlebar">
@@ -2929,6 +2969,223 @@
     }
 
     const apkSha256Cache = new Map();
+    const LINK_WORKER_URL_KEY = "adb_doctor_link_worker_url_v1";
+    const LINK_WORKER_AUTO_KEY = "adb_doctor_link_worker_auto_v1";
+    const LINK_STATUS_CACHE_KEY = "adb_doctor_link_status_v1";
+    const PKG_SHA_CACHE_KEY = "adb_doctor_pkg_sha_v1";
+    const LINK_CACHE_FOUND_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+    const LINK_CACHE_MISS_TTL_MS = 3 * 24 * 60 * 60 * 1000;
+    const LINK_CACHE_MAX_ENTRIES = 500;
+    const WORKER_TEST_MISSING_SHA = "11c7e8f61c9197d602c9ea3590640e7f9fd8e7538efa21a2af6f504566e9ca4a";
+    const WORKER_TEST_EXISTS_SHA = "62119f040d629a9cd3225f280649a464936730c6466cafb5b9dd5ded14269a65";
+
+    const CLOUDFLARE_WORKER_CODE = `// ADB Doctor — Verificador de enlaces 404 (VirusTotal + Hybrid-Analysis)
+// Gratis en Cloudflare Workers (100.000 req/día sin tarjeta).
+// - Hybrid-Analysis: funciona SIN API key leyendo la respuesta SSR de /sample/<sha256>
+//   (opcional: añade el secreto HA_API_KEY si prefieres usar la API v2).
+// - VirusTotal: añade el secreto gratuito VT_API_KEY en Settings -> Variables and Secrets.
+
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Max-Age": "86400",
+};
+
+const BROWSER_UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+function jsonResp(data, status = 200, cacheSeconds = 0) {
+  const headers = {
+    ...CORS_HEADERS,
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": cacheSeconds > 0 ? \`public, max-age=\${cacheSeconds}\` : "no-store",
+  };
+  return new Response(JSON.stringify(data), { status, headers });
+}
+
+async function checkHybridAnalysis(sha256, env) {
+  if (env.HA_API_KEY) {
+    try {
+      const r = await fetch(\`https://hybrid-analysis.com/api/v2/overview/\${sha256}\`, {
+        headers: {
+          "api-key": env.HA_API_KEY,
+          "User-Agent": "Falcon Sandbox",
+          "Accept": "application/json",
+        },
+        cf: { cacheTtl: 0 },
+      });
+      if (r.status === 200) return "found";
+      if (r.status === 404) return "not_found";
+      if (r.status === 429) return "rate_limited";
+      if (r.status === 401 || r.status === 403) return "auth_error";
+      return "unknown";
+    } catch {
+      return "unknown";
+    }
+  }
+
+  try {
+    const r = await fetch(\`https://hybrid-analysis.com/sample/\${sha256}\`, {
+      headers: {
+        "User-Agent": BROWSER_UA,
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+      },
+      redirect: "follow",
+      cf: { cacheTtl: 0 },
+    });
+    if (r.status === 404) return "not_found";
+    if (r.status === 429) return "rate_limited";
+    if (r.status !== 200) return "unknown";
+
+    const html = await r.text();
+    if (
+      /NEXT_HTTP_ERROR_FALLBACK;404|Page Not Found/i.test(html) ||
+      (html.includes('content="noindex"') && !html.includes("threat_score"))
+    ) {
+      return "not_found";
+    }
+    if (html.includes("threat_score") || html.includes('"verdict"')) {
+      return "found";
+    }
+    return "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
+async function checkVirusTotal(sha256, env) {
+  if (!env.VT_API_KEY) return "no_key";
+  try {
+    const r = await fetch(\`https://www.virustotal.com/api/v3/files/\${sha256}\`, {
+      headers: {
+        "x-apikey": env.VT_API_KEY,
+        "Accept": "application/json",
+      },
+      cf: { cacheTtl: 0 },
+    });
+    if (r.status === 200) return "found";
+    if (r.status === 404) return "not_found";
+    if (r.status === 429) return "rate_limited";
+    if (r.status === 401 || r.status === 403) return "auth_error";
+    return "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: CORS_HEADERS });
+    }
+    if (request.method !== "GET") {
+      return jsonResp({ ok: false, error: "method_not_allowed" }, 405);
+    }
+
+    const url = new URL(request.url);
+    const path = url.pathname.replace(/\\/+$/, "") || "/";
+
+    if (path === "/" || path === "/health") {
+      return jsonResp({
+        ok: true,
+        service: "adb-doctor-link-checker",
+        vtConfigured: Boolean(env.VT_API_KEY),
+        haConfigured: true,
+        haMode: env.HA_API_KEY ? "api_v2" : "ssr",
+      });
+    }
+
+    if (path !== "/check") {
+      return jsonResp({ ok: false, error: "not_found" }, 404);
+    }
+
+    const sha256 = (url.searchParams.get("sha256") || "").trim().toLowerCase();
+    const service = (url.searchParams.get("service") || "all").trim().toLowerCase();
+
+    if (!/^[a-f0-9]{64}$/.test(sha256)) {
+      return jsonResp({ ok: false, error: "invalid_sha256" }, 400);
+    }
+    if (!["all", "vt", "ha"].includes(service)) {
+      return jsonResp({ ok: false, error: "invalid_service" }, 400);
+    }
+
+    const cache = typeof caches !== "undefined" ? caches.default : null;
+    const cacheKeyUrl = new URL(url.origin);
+    cacheKeyUrl.pathname = "/__cache/v1";
+    cacheKeyUrl.searchParams.set("sha256", sha256);
+    cacheKeyUrl.searchParams.set("service", service);
+    cacheKeyUrl.searchParams.set("vtk", env.VT_API_KEY ? "1" : "0");
+    const cacheKey = new Request(cacheKeyUrl.toString(), { method: "GET" });
+
+    if (cache) {
+      const hit = await cache.match(cacheKey);
+      if (hit) return hit;
+    }
+
+    const [vt, ha] = await Promise.all([
+      service === "all" || service === "vt" ? checkVirusTotal(sha256, env) : Promise.resolve("skipped"),
+      service === "all" || service === "ha" ? checkHybridAnalysis(sha256, env) : Promise.resolve("skipped"),
+    ]);
+
+    const body = {
+      ok: true,
+      sha256,
+      vt,
+      ha,
+      vtConfigured: Boolean(env.VT_API_KEY),
+    };
+
+    const checkedStatuses = [];
+    if (service === "all" || service === "vt") checkedStatuses.push(vt);
+    if (service === "all" || service === "ha") checkedStatuses.push(ha);
+
+    const allDefinite = checkedStatuses.every((s) => s === "found" || s === "not_found" || s === "no_key");
+    const ttl = !allDefinite ? 0 : checkedStatuses.includes("not_found") ? 21600 : 86400;
+
+    const resp = jsonResp(body, 200, ttl);
+    if (cache && ttl > 0 && ctx && typeof ctx.waitUntil === "function") {
+      ctx.waitUntil(cache.put(cacheKey, resp.clone()));
+    }
+    return resp;
+  },
+};`;
+
+    function normalizeWorkerUrl(raw) {
+      const s = String(raw || "").trim().replace(/\/+$/, "");
+      return /^https?:\/\/[^/\s]+/i.test(s) ? s : "";
+    }
+    function loadJsonMap(key) {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(key) || "{}");
+        return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+      } catch { return {}; }
+    }
+    let linkWorkerUrl = (() => { try { return normalizeWorkerUrl(localStorage.getItem(LINK_WORKER_URL_KEY) || ""); } catch { return ""; } })();
+    let linkWorkerAuto = (() => { try { const v = localStorage.getItem(LINK_WORKER_AUTO_KEY); return v === null ? true : v === "1"; } catch { return true; } })();
+    let linkStatusCache = loadJsonMap(LINK_STATUS_CACHE_KEY);
+    let pkgShaPersist = loadJsonMap(PKG_SHA_CACHE_KEY);
+    let linkCheckInFlight = false;
+    let vtRateLimitedUntil = 0;
+    let hoverCheckTimer = null;
+
+    function saveLinkStatusCache() {
+      const keys = Object.keys(linkStatusCache);
+      if (keys.length > LINK_CACHE_MAX_ENTRIES) {
+        keys.sort((a, b) => (linkStatusCache[a]?.ts || 0) - (linkStatusCache[b]?.ts || 0));
+        for (let i = 0; i < keys.length - LINK_CACHE_MAX_ENTRIES; i++) delete linkStatusCache[keys[i]];
+      }
+      try { localStorage.setItem(LINK_STATUS_CACHE_KEY, JSON.stringify(linkStatusCache)); } catch {}
+    }
+    function savePkgShaPersist() {
+      const keys = Object.keys(pkgShaPersist);
+      if (keys.length > LINK_CACHE_MAX_ENTRIES) {
+        keys.sort((a, b) => (pkgShaPersist[a]?.ts || 0) - (pkgShaPersist[b]?.ts || 0));
+        for (let i = 0; i < keys.length - LINK_CACHE_MAX_ENTRIES; i++) delete pkgShaPersist[keys[i]];
+      }
+      try { localStorage.setItem(PKG_SHA_CACHE_KEY, JSON.stringify(pkgShaPersist)); } catch {}
+    }
 
     // =========================================================
     // HYBRID-ANALYSIS (puntuación local 0-100 + búsqueda SHA-256)
@@ -4129,6 +4386,7 @@
         renderActiveView(); updateTabCounts(); updateStatusBar();
         await syncOptionsFromDevice();
         psOk(`Escaneo listo: ${inv.length} apps · ${inv.filter(a => a.runningState !== "none").length} activas · ${inv.filter(a => a.groups.includes("running_non_play")).length} ejecutándose fuera de Play Store.`);
+        if (linkWorkerUrl && linkWorkerAuto) setTimeout(() => { pumpLinkCheckQueue(currentRenderedKeys, false); }, 500);
       } catch (e) {
         psErr("Error escaneando dispositivo: " + e.message);
         showAlert("Error leyendo procesos: " + e.message, "err");
@@ -4199,11 +4457,105 @@
       return deviceConnected && !!app && !app.uninstalledU0 && apkSha256Cache.get(app.pkg) !== "NONE";
     }
 
+    function getKnownSha256ForApp(app) {
+      if (!app?.pkg) return "";
+      const mem = apkSha256Cache.get(app.pkg);
+      if (mem && /^[a-f0-9]{64}$/i.test(mem)) return mem.toLowerCase();
+      const saved = pkgShaPersist[app.pkg];
+      const stamp = app.lastUpdateTime || "";
+      if (saved && /^[a-f0-9]{64}$/i.test(saved.sha || "") && saved.stamp === stamp) {
+        return saved.sha.toLowerCase();
+      }
+      return "";
+    }
+
+    function getCachedLinkStatus(sha256, service) {
+      const h = String(sha256 || "").toLowerCase();
+      if (!/^[a-f0-9]{64}$/.test(h)) return "";
+      const rec = linkStatusCache[h];
+      if (!rec) return "";
+      const raw = service === "vt" ? rec.vt : rec.ha;
+      if (raw === "manual_404") return "not_found";
+      if (raw !== "found" && raw !== "not_found") return "";
+      const ts = service === "vt" ? (rec.vtTs || rec.ts || 0) : (rec.haTs || rec.ts || 0);
+      const ttl = raw === "found" ? LINK_CACHE_FOUND_TTL_MS : LINK_CACHE_MISS_TTL_MS;
+      if (!ts || (Date.now() - ts) > ttl) return "";
+      return raw;
+    }
+
+    function isLinkManual404(sha256, service) {
+      const h = String(sha256 || "").toLowerCase();
+      const rec = linkStatusCache[h];
+      return !!rec && (service === "vt" ? rec.vt : rec.ha) === "manual_404";
+    }
+
+    function isLinkKnownDead(appOrPkg, service) {
+      const app = typeof appOrPkg === "string" ? installedAppsInventory.find(x => x.pkg === appOrPkg) : appOrPkg;
+      if (!hasResolvableApkLink(app)) return true;
+      const sha = getKnownSha256ForApp(app);
+      return !!sha && getCachedLinkStatus(sha, service) === "not_found";
+    }
+
+    function markLinkStatus(sha256, patch) {
+      const h = String(sha256 || "").toLowerCase();
+      if (!/^[a-f0-9]{64}$/.test(h)) return;
+      const now = Date.now();
+      const cur = linkStatusCache[h] || {};
+      const next = { ...cur, ts: now };
+      if (patch.vt !== undefined) {
+        if (patch.vt === "") { delete next.vt; delete next.vtTs; }
+        else { next.vt = patch.vt; next.vtTs = now; }
+      }
+      if (patch.ha !== undefined) {
+        if (patch.ha === "") { delete next.ha; delete next.haTs; }
+        else { next.ha = patch.ha; next.haTs = now; }
+      }
+      if (!next.vt && !next.ha) delete linkStatusCache[h];
+      else linkStatusCache[h] = next;
+      saveLinkStatusCache();
+    }
+
+    async function verifyHashWithWorker(sha256, service = "all", force = false) {
+      const h = String(sha256 || "").toLowerCase();
+      if (!/^[a-f0-9]{64}$/.test(h)) return { ok: false, vt: "unknown", ha: "unknown", vtConfigured: false };
+      if (!force) {
+        const cVt = service === "all" || service === "vt" ? getCachedLinkStatus(h, "vt") : "skipped";
+        const cHa = service === "all" || service === "ha" ? getCachedLinkStatus(h, "ha") : "skipped";
+        const vtDone = service === "ha" || !!cVt;
+        const haDone = service === "vt" || !!cHa;
+        if (vtDone && haDone) return { ok: true, vt: cVt || "skipped", ha: cHa || "skipped", cached: true };
+      }
+      if (!linkWorkerUrl) return { ok: false, vt: "no_worker", ha: "no_worker", vtConfigured: false };
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 9000) : null;
+      try {
+        const resp = await fetch(`${linkWorkerUrl}/check?sha256=${h}&service=${service}`, ctrl ? { signal: ctrl.signal } : undefined);
+        if (!resp.ok) return { ok: false, vt: "unknown", ha: "unknown", status: resp.status };
+        const data = await resp.json();
+        const patch = {};
+        if ((data.vt === "found" || data.vt === "not_found") && (force || !isLinkManual404(h, "vt"))) patch.vt = data.vt;
+        if ((data.ha === "found" || data.ha === "not_found") && (force || !isLinkManual404(h, "ha"))) patch.ha = data.ha;
+        if (data.vt === "rate_limited") vtRateLimitedUntil = Date.now() + 60000;
+        if (patch.vt || patch.ha) markLinkStatus(h, patch);
+        return { ok: true, vt: data.vt || "unknown", ha: data.ha || "unknown", vtConfigured: !!data.vtConfigured };
+      } catch {
+        return { ok: false, vt: "unknown", ha: "unknown" };
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+
     async function getApkSha256(pkg) {
       if (!pkg || !deviceConnected || /['"`;|&$]/.test(pkg)) return "";
+      const app = installedAppsInventory.find(a => a.pkg === pkg);
       if (apkSha256Cache.has(pkg)) {
         const cached = apkSha256Cache.get(pkg);
         return cached === "NONE" ? "" : cached;
+      }
+      const savedSha = getKnownSha256ForApp(app);
+      if (savedSha) {
+        apkSha256Cache.set(pkg, savedSha);
+        return savedSha;
       }
       try {
         const pathOut = await adb.shell(`pm path ${pkg} 2>/dev/null`, 6000, true).catch(() => "");
@@ -4215,6 +4567,8 @@
           if (m) {
             const hash = m[1].toLowerCase();
             apkSha256Cache.set(pkg, hash);
+            pkgShaPersist[pkg] = { sha: hash, stamp: app?.lastUpdateTime || "", ts: Date.now() };
+            savePkgShaPersist();
             return hash;
           }
         }
@@ -4223,10 +4577,80 @@
       return "";
     }
 
+    async function pumpLinkCheckQueue(pkgs = null, force = false) {
+      if (!linkWorkerUrl || !deviceConnected || isBusyNow || linkCheckInFlight) return;
+      if (!force && !linkWorkerAuto) return;
+      linkCheckInFlight = true;
+      let checked = 0, deadFound = 0;
+      try {
+        const invByPkg = new Map(installedAppsInventory.map(a => [a.pkg, a]));
+        const rawList = Array.isArray(pkgs) && pkgs.length ? pkgs : currentRenderedKeys;
+        const candidates = rawList
+          .map(p => invByPkg.get(p))
+          .filter(a => a && hasResolvableApkLink(a))
+          .sort((a, b) => {
+            const scoreA = (computeVirusTotalScore(a).detections * 20) + computeHybridAnalysisScore(a).score;
+            const scoreB = (computeVirusTotalScore(b).detections * 20) + computeHybridAnalysisScore(b).score;
+            return scoreB - scoreA;
+          });
+        const maxChecks = force ? 25 : 12;
+        for (const app of candidates) {
+          if (checked >= maxChecks || !deviceConnected || isBusyNow) break;
+          const sha = await getApkSha256(app.pkg);
+          if (!sha) continue;
+          const cVt = getCachedLinkStatus(sha, "vt");
+          const cHa = getCachedLinkStatus(sha, "ha");
+          if (!force && cVt && cHa) continue;
+          const needVt = (force || !cVt) && Date.now() >= vtRateLimitedUntil;
+          const needHa = force || !cHa;
+          const svc = needVt && needHa ? "all" : needVt ? "vt" : needHa ? "ha" : "";
+          if (!svc) continue;
+          const res = await verifyHashWithWorker(sha, svc, force);
+          checked++;
+          if (res.vt === "not_found" || res.ha === "not_found") {
+            deadFound++;
+            if (activeTab !== "log") renderGrid();
+          }
+          await new Promise(r => setTimeout(r, 400));
+        }
+        if (force) {
+          showAlert(checked
+            ? `Verificación lista: ${checked} app(s) revisadas · ${deadFound} enlace(s) 404 desactivados.`
+            : "No había enlaces pendientes por verificar.", deadFound ? "warn" : "ok");
+        }
+      } finally {
+        linkCheckInFlight = false;
+      }
+    }
+
+    async function toggleManualDeadLink(pkg, service) {
+      if (!pkg) return;
+      const sha = await getApkSha256(pkg);
+      if (!sha) return showAlert("No se encontró el SHA-256 de esta aplicación.", "warn");
+      const dead = getCachedLinkStatus(sha, service) === "not_found";
+      const label = service === "vt" ? "VirusTotal" : "Hybrid-Analysis";
+      markLinkStatus(sha, service === "vt" ? { vt: dead ? "" : "manual_404" } : { ha: dead ? "" : "manual_404" });
+      if (activeTab !== "log") renderGrid();
+      showAlert(dead ? `Enlace de ${label} restaurado.` : `${label} marcado como 404 (solo texto).`, "ok");
+    }
+
     async function openVirusTotalForPkg(pkg) {
       if (!pkg) return;
       const sha256 = await getApkSha256(pkg);
       if (sha256) {
+        if (getCachedLinkStatus(sha256, "vt") === "not_found") {
+          if (activeTab !== "log") renderGrid();
+          showAlert(`VirusTotal no tiene reporte para ${pkg} (Item not found). Enlace desactivado.`, "warn");
+          return;
+        }
+        if (linkWorkerUrl) {
+          const chk = await verifyHashWithWorker(sha256, "vt");
+          if (chk.vt === "not_found") {
+            if (activeTab !== "log") renderGrid();
+            showAlert(`VirusTotal devolvió 404 / Item not found para ${pkg}. Celda desactivada.`, "warn");
+            return;
+          }
+        }
         psOk(`VirusTotal SHA-256 (${pkg}): ${sha256}`);
         window.open(`https://www.virustotal.com/gui/file/${sha256}`, "_blank", "noopener,noreferrer");
         return;
@@ -4239,6 +4663,19 @@
       if (!pkg) return;
       const sha256 = await getApkSha256(pkg);
       if (sha256) {
+        if (getCachedLinkStatus(sha256, "ha") === "not_found") {
+          if (activeTab !== "log") renderGrid();
+          showAlert(`Hybrid-Analysis no tiene reporte para ${pkg} (404). Enlace desactivado.`, "warn");
+          return;
+        }
+        if (linkWorkerUrl) {
+          const chk = await verifyHashWithWorker(sha256, "ha");
+          if (chk.ha === "not_found") {
+            if (activeTab !== "log") renderGrid();
+            showAlert(`Hybrid-Analysis devolvió 404 para ${pkg}. Celda desactivada.`, "warn");
+            return;
+          }
+        }
         navigator.clipboard?.writeText(sha256).catch(() => {});
         psOk(`Hybrid-Analysis SHA-256 (${pkg}): ${sha256}`);
         window.open(`https://www.hybrid-analysis.com/sample/${sha256}`, "_blank", "noopener,noreferrer");
@@ -4908,17 +5345,28 @@
           const cls = rowColorClass(a) + (selectedPkgs.has(a.pkg) ? " row-selected" : "");
           const vtCls = vt.verdict === "malicious" ? "vt-link crit" : vt.verdict === "suspicious" ? "vt-link hit" : "vt-link";
           const haCls = ha.verdict === "malicious" ? "vt-link crit" : ha.verdict === "suspicious" ? "vt-link hit" : "vt-link";
+          const vtPlainCls = vt.verdict === "malicious" ? "vt-plain crit" : vt.verdict === "suspicious" ? "vt-plain hit" : "vt-plain";
+          const haPlainCls = ha.verdict === "malicious" ? "vt-plain crit" : ha.verdict === "suspicious" ? "vt-plain hit" : "vt-plain";
           const canOpenApk = hasResolvableApkLink(a);
-          const vtLinkCls = canOpenApk ? vtCls : `${vtCls} dimmed`;
-          const haLinkCls = canOpenApk ? haCls : `${haCls} dimmed`;
-          const vtBtnAttr = canOpenApk ? `data-vt-pkg="${escHtml(a.pkg)}" title="Abrir en VirusTotal (SHA-256)"` : `disabled tabindex="-1" title="Sin reporte disponible (sin APK/SHA-256 accesible)"`;
-          const haBtnAttr = canOpenApk ? `data-ha-pkg="${escHtml(a.pkg)}" title="Abrir reporte SHA-256 en Hybrid-Analysis"` : `disabled tabindex="-1" title="Sin reporte disponible (sin APK/SHA-256 accesible)"`;
+          const knownSha = canOpenApk ? getKnownSha256ForApp(a) : "";
+          const vtIs404 = !!knownSha && getCachedLinkStatus(knownSha, "vt") === "not_found";
+          const haIs404 = !!knownSha && getCachedLinkStatus(knownSha, "ha") === "not_found";
+          const vtDead = !canOpenApk || vtIs404;
+          const haDead = !canOpenApk || haIs404;
+          const vtDeadTip = vtIs404 ? "VirusTotal: archivo no encontrado (Item not found / 404)" : "Sin reporte disponible (sin APK/SHA-256 accesible)";
+          const haDeadTip = haIs404 ? "Hybrid-Analysis: muestra no encontrada (404)" : "Sin reporte disponible (sin APK/SHA-256 accesible)";
+          const vtCellHtml = vtDead
+            ? `<span class="${vtPlainCls}" title="${escHtml(vtDeadTip)}">${vt.detections}/${vt.total}</span>`
+            : `<button type="button" class="${vtCls}" data-vt-pkg="${escHtml(a.pkg)}" title="Abrir en VirusTotal (SHA-256)">${vt.detections}/${vt.total}</button>`;
+          const haCellHtml = haDead
+            ? `<span class="${haPlainCls}" title="${escHtml(haDeadTip)}">${escHtml(ha.text)}</span>`
+            : `<button type="button" class="${haCls}" data-ha-pkg="${escHtml(a.pkg)}" title="Abrir reporte SHA-256 en Hybrid-Analysis">${escHtml(ha.text)}</button>`;
           const usedTxt = a.runningState === "fg" && a.runningDetail === "screen" ? "En uso ahora" : formatRelativeEs(a.lastUsedTs);
           const tds = cols.map(c => {
             if (c.id === "name") return `<td title="${escHtml(a.name + " — " + a.pkg)}"><div class="name-cell">${siIconHtml(a.pkg, a.name)}<span class="name-text">${escHtml(a.name)}</span></div></td>`;
             if (c.id === "heuristic") return `<td class="num"><button type="button" class="${vtCls}" data-prop-pkg="${escHtml(a.pkg)}" title="Heurística local de 8 motores · clic para ver detalle">${vt.detections}/${vt.total}</button></td>`;
-            if (c.id === "vt") return `<td class="num"><button type="button" class="${vtLinkCls}" ${vtBtnAttr}>${vt.detections}/${vt.total}</button></td>`;
-            if (c.id === "hybrid") return `<td class="num"><button type="button" class="${haLinkCls}" ${haBtnAttr}>${escHtml(ha.text)}</button></td>`;
+            if (c.id === "vt") return `<td class="num">${vtCellHtml}</td>`;
+            if (c.id === "hybrid") return `<td class="num">${haCellHtml}</td>`;
             if (c.id === "pid") return `<td class="num">${a.pid || ""}</td>`;
             if (c.id === "cpu") return `<td class="num">${a.cpuPct !== null && a.cpuPct > 0 ? a.cpuPct.toFixed(2) : ""}</td>`;
             if (c.id === "ram") return `<td class="num">${formatRamMb(a.rssKb)}</td>`;
@@ -4998,11 +5446,25 @@
       $("gridBody").querySelectorAll("button[data-prop-pkg]").forEach(b => {
         b.onclick = e => { e.stopPropagation(); openPropertiesDialog(b.dataset.propPkg); };
       });
+      const queueHoverCheck = (pkg, svc) => {
+        if (!linkWorkerUrl || !linkWorkerAuto || !deviceConnected) return;
+        if (hoverCheckTimer) clearTimeout(hoverCheckTimer);
+        hoverCheckTimer = setTimeout(async () => {
+          const sha = await getApkSha256(pkg);
+          if (!sha || getCachedLinkStatus(sha, svc)) return;
+          const res = await verifyHashWithWorker(sha, svc);
+          if ((svc === "vt" && res.vt === "not_found") || (svc === "ha" && res.ha === "not_found")) {
+            if (activeTab !== "log") renderGrid();
+          }
+        }, 220);
+      };
       $("gridBody").querySelectorAll("button[data-vt-pkg]").forEach(b => {
         b.onclick = e => { e.stopPropagation(); openVirusTotalForPkg(b.dataset.vtPkg); };
+        b.addEventListener("mouseenter", () => queueHoverCheck(b.dataset.vtPkg, "vt"));
       });
       $("gridBody").querySelectorAll("button[data-ha-pkg]").forEach(b => {
         b.onclick = e => { e.stopPropagation(); openHybridAnalysisForPkg(b.dataset.haPkg); };
+        b.addEventListener("mouseenter", () => queueHoverCheck(b.dataset.haPkg, "ha"));
       });
 
       $("gridBody").querySelectorAll("tr[data-pkg]").forEach(tr => {
@@ -5400,8 +5862,23 @@
         { label: "Respaldar APK (.zip)", disabled: !has, action: async () => { if (isBusyNow) return; if (!deviceConnected && !(await connectDeviceInteractive())) return; setBusy(true, "Respaldando APKs…", "Espera un momento, extrayendo archivos en .zip."); try { await backupSelectedApksToZip(targetPkgs); } finally { setBusy(false); } } },
         { label: "Respaldar APK (.zip) y desinstalar (-k)", disabled: !has, action: () => executeOps(buildOpsForPkgs(targetPkgs, "uninstall_keep"), { forceBackup: true }) },
         "---",
-        { label: "Buscar SHA-256 en VirusTotal…", disabled: !first, action: () => openVirusTotalForPkg(first) },
-        { label: "Buscar SHA-256 en Hybrid-Analysis…", disabled: !first, action: () => openHybridAnalysisForPkg(first) },
+        { label: "Buscar SHA-256 en VirusTotal…", disabled: !first || isLinkKnownDead(firstApp, "vt"), action: () => openVirusTotalForPkg(first) },
+        { label: "Buscar SHA-256 en Hybrid-Analysis…", disabled: !first || isLinkKnownDead(firstApp, "ha"), action: () => openHybridAnalysisForPkg(first) },
+        {
+          label: "Estado de enlaces VT/HA",
+          disabled: !first,
+          submenu: () => {
+            const kSha = firstApp ? getKnownSha256ForApp(firstApp) : "";
+            const vtIsDead = !!kSha && getCachedLinkStatus(kSha, "vt") === "not_found";
+            const haIsDead = !!kSha && getCachedLinkStatus(kSha, "ha") === "not_found";
+            return [
+              { label: "Verificar ahora con Worker", disabled: !linkWorkerUrl || !deviceConnected, action: () => pumpLinkCheckQueue([first], true) },
+              "---",
+              { label: vtIsDead ? "Restaurar enlace VirusTotal" : "Marcar VirusTotal como 404", disabled: !deviceConnected, action: () => toggleManualDeadLink(first, "vt") },
+              { label: haIsDead ? "Restaurar enlace Hybrid-Analysis" : "Marcar Hybrid-Analysis como 404", disabled: !deviceConnected, action: () => toggleManualDeadLink(first, "ha") }
+            ];
+          }
+        },
         { label: "Copiar nombre de paquete", disabled: !first, action: () => navigator.clipboard?.writeText(targetPkgs.join("\n")).then(() => showAlert("Paquete(s) copiado(s).", "ok")) },
         { label: "Propiedades…", shortcut: "Enter", disabled: !first, action: () => openPropertiesDialog(first) }
       ];
@@ -5473,6 +5950,8 @@
         tools: [
           { label: "Información del sistema…", action: () => openSysInfoDialog() },
           { label: "Opciones y ajustes rápidos…", action: () => openOptionsDialog() },
+          { label: "Verificador de enlaces 404 (Worker)…", action: () => openLinkCheckerDialog() },
+          { label: "Verificar enlaces 404 visibles ahora", disabled: !deviceConnected || !linkWorkerUrl, action: () => pumpLinkCheckQueue(currentRenderedKeys, true) },
           "---",
           { label: "Actualizar base online de virus", action: () => syncOnlineDangerousLists(true) },
           { label: "Exportar respaldo JSON…", action: () => exportBackupJson() },
@@ -5522,10 +6001,12 @@
         ${app?.reasons?.length ? `<div class="dlg-warn">${app.reasons.map(r => `• ${escHtml(r.text)}`).join("<br>")}</div>` : ""}
         ${vt.engines.length ? `<table class="vt-eng-table">${vt.engines.map(e => `<tr><td>${escHtml(e.name)}</td><td style="text-align:right;" class="${e.hit ? "vt-bad" : "vt-ok"}">${e.hit ? "DETECTADO" : "Limpio"}</td></tr>`).join("")}</table>` : ""}
       `;
+      const vtPropDead = !app ? !deviceConnected : isLinkKnownDead(app, "vt");
+      const haPropDead = !app ? !deviceConnected : isLinkKnownDead(app, "ha");
       $("propFoot").innerHTML = `
         ${app && app.hasLauncher && !app.disabled ? `<button type="button" class="win-btn primary" id="pRun">Iniciar</button>` : ""}
-        <button type="button" class="win-btn" id="pVt">VT SHA-256 ↗</button>
-        <button type="button" class="win-btn" id="pHa">Hybrid-Analysis ↗</button>
+        <button type="button" class="win-btn" id="pVt"${vtPropDead ? ` disabled title="No disponible (sin APK o reportado 404)"` : ""}>VT SHA-256 ↗</button>
+        <button type="button" class="win-btn" id="pHa"${haPropDead ? ` disabled title="No disponible (sin APK o reportado 404)"` : ""}>Hybrid-Analysis ↗</button>
         ${app ? `
           <button type="button" class="win-btn" id="pBak">Respaldar .zip</button>
           <button type="button" class="win-btn" id="pStop">Detener</button>
@@ -6298,6 +6779,67 @@
     $("btnOptApply").onclick = () => { $("optionsDialog").close(); executeOps(buildOptionsPlan(), { onApplied: () => clearOptionsSelection() }); };
     $("btnOptRevert").onclick = () => { $("optionsDialog").close(); restoreIds(Object.keys(state.originals || {})); };
     $("btnCopyCmd").onclick = () => copyOptionsAdbCmd();
+
+    function openLinkCheckerDialog() {
+      $("inpWorkerUrl").value = linkWorkerUrl || "";
+      $("chkWorkerAuto").checked = !!linkWorkerAuto;
+      $("workerTestStatus").textContent = linkWorkerUrl
+        ? `Worker activo: ${linkWorkerUrl} · Caché: ${Object.keys(linkStatusCache).length} hash(es).`
+        : "Sin Worker configurado. Pega tu URL de Cloudflare Workers o usa «Copiar código del Worker».";
+      $("linkCheckerDialog").showModal();
+    }
+    $("btnSaveWorker").onclick = () => {
+      const raw = $("inpWorkerUrl").value.trim();
+      const norm = normalizeWorkerUrl(raw);
+      if (raw && !norm) {
+        $("workerTestStatus").textContent = "URL inválida: debe empezar con https://";
+        return;
+      }
+      linkWorkerUrl = norm;
+      linkWorkerAuto = !!$("chkWorkerAuto").checked;
+      vtRateLimitedUntil = 0;
+      try {
+        localStorage.setItem(LINK_WORKER_URL_KEY, linkWorkerUrl);
+        localStorage.setItem(LINK_WORKER_AUTO_KEY, linkWorkerAuto ? "1" : "0");
+      } catch {}
+      $("linkCheckerDialog").close();
+      showAlert(linkWorkerUrl ? "Cloudflare Worker guardado." : "Verificador Worker desactivado.", "ok");
+      if (linkWorkerUrl && linkWorkerAuto && deviceConnected) pumpLinkCheckQueue(currentRenderedKeys, false);
+    };
+    $("btnCopyWorkerCode").onclick = () => {
+      navigator.clipboard?.writeText(CLOUDFLARE_WORKER_CODE).then(
+        () => { $("workerTestStatus").textContent = "Código de cloudflare-worker.js copiado al portapapeles."; showAlert("Código del Worker copiado.", "ok"); },
+        () => { $("workerTestStatus").textContent = "No se pudo copiar automáticamente; abre cloudflare-worker.js en el repo."; }
+      );
+    };
+    $("btnClearLinkCache").onclick = () => {
+      linkStatusCache = {};
+      pkgShaPersist = {};
+      vtRateLimitedUntil = 0;
+      try {
+        localStorage.removeItem(LINK_STATUS_CACHE_KEY);
+        localStorage.removeItem(PKG_SHA_CACHE_KEY);
+      } catch {}
+      if (activeTab !== "log") renderGrid();
+      $("workerTestStatus").textContent = "Caché local de hashes y estados 404 limpiada.";
+      showAlert("Caché de enlaces 404 limpiada.", "ok");
+    };
+    $("btnTestWorker").onclick = async () => {
+      const norm = normalizeWorkerUrl($("inpWorkerUrl").value);
+      if (!norm) { $("workerTestStatus").textContent = "Escribe una URL https:// de tu Cloudflare Worker primero."; return; }
+      $("workerTestStatus").textContent = "Probando /health y hashes reales en Worker…";
+      try {
+        const hr = await fetch(`${norm}/health`);
+        if (!hr.ok) throw new Error(`HTTP ${hr.status}`);
+        const hData = await hr.json();
+        const rMiss = await fetch(`${norm}/check?sha256=${WORKER_TEST_MISSING_SHA}&service=all`).then(r => r.json());
+        const rHit = await fetch(`${norm}/check?sha256=${WORKER_TEST_EXISTS_SHA}&service=ha`).then(r => r.json());
+        const vtInfo = hData.vtConfigured ? `VT=${rMiss.vt}` : "VT sin VT_API_KEY (solo HA)";
+        $("workerTestStatus").textContent = `OK · ${vtInfo} · HA(404)=${rMiss.ha} · HA(existe)=${rHit.ha}`;
+      } catch (e) {
+        $("workerTestStatus").textContent = `Error conectando al Worker: ${e.message}`;
+      }
+    };
     $("btnClearLog").onclick = () => { $("psConsole").innerHTML = ""; psInfo("Consola limpiada."); };
     $("btnRetryPending").onclick = () => executeOps((state.changes || []).filter(c => c.status === "pendiente").map(p => ({ id: p.id, label: p.label, applyCmd: p.applyCmd, changelogDone: p.changelogDone, reversibility: p.reversibility, kind: "retry" })), { skipConfirm: true });
     $("btnRestoreAll").onclick = () => restoreIds(Object.keys(state.originals || {}));
